@@ -194,6 +194,52 @@ def test_auditd_chmod_mode_and_rename_paths() -> None:
     assert events[1].args["path2"] == "/etc/passwd"
 
 
+def test_x86_64_execve_is_decoded() -> None:
+    event = parse_trace(read_trace("auditd.trace")).events[0]
+    assert event.syscall == "execve"
+    assert event.get("arch") == "x86_64"
+
+
+def test_aarch64_execve_is_decoded() -> None:
+    text = "\n".join(
+        [
+            "type=SYSCALL msg=audit(1700000000.100:1): arch=c00000b7 syscall=221 "
+            'success=yes exit=0 a0=0 a1=0 a2=0 a3=0 items=1 pid=90 tid=90 exe="/bin/sh"',
+            'type=EXECVE msg=audit(1700000000.100:1): argc=3 a0="sh" a1="-c" a2="id"',
+        ]
+    )
+    event = parse_trace(text).events[0]
+    assert event.syscall == "execve"
+    assert event.get("arch") == "aarch64"
+    assert event.get("arch_supported") is None
+    assert event.args["argv"] == ["sh", "-c", "id"]
+
+
+def test_aarch64_openat_path_is_decoded() -> None:
+    text = "\n".join(
+        [
+            "type=SYSCALL msg=audit(1700000000.100:1): arch=c00000b7 syscall=56 "
+            "success=yes exit=3 a0=ffffff9c a1=1 a2=0 a3=0 items=1 pid=91 tid=91",
+            'type=PATH msg=audit(1700000000.100:1): item=0 name="/etc/shadow"',
+        ]
+    )
+    event = parse_trace(text).events[0]
+    assert event.syscall == "openat"
+    assert event.args["path"] == "/etc/shadow"
+    assert event.args["flags"] == ["O_RDONLY"]
+
+
+def test_unknown_architecture_is_flagged() -> None:
+    text = (
+        "type=SYSCALL msg=audit(1700000000.100:1): arch=deadbeef syscall=42 "
+        "success=yes exit=0 a0=3 a1=0 a2=16 a3=0 pid=92 tid=92"
+    )
+    event = parse_trace(text).events[0]
+    assert event.syscall == "syscall_42"
+    assert event.get("arch") == "deadbeef"
+    assert event.get("arch_supported") is False
+
+
 def test_empty_and_invalid_traces_raise() -> None:
     with pytest.raises(TraceError):
         parse_trace("")

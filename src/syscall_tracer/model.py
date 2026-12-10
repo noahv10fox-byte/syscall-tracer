@@ -119,6 +119,7 @@ class Analysis:
     findings: list[Finding]
     processes: list[ProcessScore]
     rules_loaded: int
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def start(self) -> float | None:
@@ -156,6 +157,7 @@ class Analysis:
         counts = self.counts()
         return {
             "tool": "syscall-tracer",
+            "warnings": list(self.warnings),
             "trace": self.trace,
             "format": self.fmt,
             "summary": {
