@@ -1,0 +1,176 @@
+"""Data model shared by the parser, the rule engine and the reporters."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+SEVERITIES: tuple[str, ...] = ("low", "medium", "high")
+
+SEVERITY_WEIGHT: dict[str, int] = {"low": 5, "medium": 15, "high": 40}
+
+_SEVERITY_RANK: dict[str, int] = {"low": 1, "medium": 2, "high": 3}
+
+SCORE_HIGH = 70
+SCORE_MEDIUM = 30
+
+
+def severity_rank(severity: str) -> int:
+    """Return a sortable rank for a severity name (unknown severities sort last)."""
+    return _SEVERITY_RANK.get(severity, 0)
+
+
+def score_severity(score: int) -> str:
+    """Map a 0-100 process score to a severity label."""
+    if score >= SCORE_HIGH:
+        return "high"
+    if score >= SCORE_MEDIUM:
+        return "medium"
+    if score > 0:
+        return "low"
+    return "none"
+
+
+@dataclass(frozen=True)
+class Event:
+    """One normalized syscall event parsed from a trace."""
+
+    index: int
+    timestamp: float
+    pid: int
+    tid: int
+    syscall: str
+    args: dict[str, Any]
+    raw: str
+
+    def get(self, name: str) -> Any:
+        return self.args.get(name)
+
+
+@dataclass
+class Finding:
+    """One rule hit, with the events that prove it."""
+
+    rule_id: str
+    rule_name: str
+    severity: str
+    pid: int
+    tid: int
+    start: float
+    end: float
+    evidence: list[Event]
+    score: int = 0
+
+    def to_dict(self, time_format: str = "iso") -> dict[str, Any]:
+        from syscall_tracer.report import format_time
+
+        return {
+            "rule_id": self.rule_id,
+            "rule_name": self.rule_name,
+            "severity": self.severity,
+            "pid": self.pid,
+            "tid": self.tid,
+            "start": format_time(self.start, time_format),
+            "end": format_time(self.end, time_format),
+            "start_seconds": round(self.start, 6),
+            "end_seconds": round(self.end, 6),
+            "duration_seconds": round(self.end - self.start, 6),
+            "score": self.score,
+            "evidence": [event.raw for event in self.evidence],
+            "paths": sorted(
+                {
+                    str(event.args["path"])
+                    for event in self.evidence
+                    if isinstance(event.args.get("path"), str)
+                }
+            ),
+        }
+
+
+@dataclass
+class ProcessScore:
+    """Aggregated risk for one process (all of its threads)."""
+
+    pid: int
+    tids: list[int]
+    score: int
+    severity: str
+    findings: int
+    rules: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "pid": self.pid,
+            "tids": sorted(self.tids),
+            "score": self.score,
+            "severity": self.severity,
+            "findings": self.findings,
+            "rules": sorted(self.rules),
+        }
+
+
+@dataclass
+class Analysis:
+    """Complete result of analyzing one trace file."""
+
+    trace: str
+    fmt: str
+    events: list[Event]
+    findings: list[Finding]
+    processes: list[ProcessScore]
+    rules_loaded: int
+
+    @property
+    def start(self) -> float | None:
+        return self.events[0].timestamp if self.events else None
+
+    @property
+    def end(self) -> float | None:
+        return self.events[-1].timestamp if self.events else None
+
+    @property
+    def pids(self) -> list[int]:
+        return sorted({event.pid for event in self.events})
+
+    @property
+    def thread_count(self) -> int:
+        return len({(event.pid, event.tid) for event in self.events})
+
+    def counts(self) -> dict[str, int]:
+        counts = {severity: 0 for severity in SEVERITIES}
+        for finding in self.findings:
+            counts[finding.severity] = counts.get(finding.severity, 0) + 1
+        return counts
+
+    @property
+    def max_score(self) -> int:
+        return max((process.score for process in self.processes), default=0)
+
+    @property
+    def has_high(self) -> bool:
+        return any(finding.severity == "high" for finding in self.findings)
+
+    def to_dict(self) -> dict[str, Any]:
+        from syscall_tracer.report import format_time
+
+        counts = self.counts()
+        return {
+            "tool": "syscall-tracer",
+            "trace": self.trace,
+            "format": self.fmt,
+            "summary": {
+                "events": len(self.events),
+                "processes": len(self.pids),
+                "threads": self.thread_count,
+                "rules_loaded": self.rules_loaded,
+                "findings": len(self.findings),
+                "high": counts.get("high", 0),
+                "medium": counts.get("medium", 0),
+                "low": counts.get("low", 0),
+                "max_score": self.max_score,
+                "start": format_time(self.start, "iso") if self.start is not None else None,
+                "end": format_time(self.end, "iso") if self.end is not None else None,
+            },
+            "findings": [finding.to_dict() for finding in self.findings],
+            "processes": [process.to_dict() for process in self.processes],
+        }

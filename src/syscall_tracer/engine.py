@@ -1,0 +1,172 @@
+"""Sliding-window rule engine with per-process and per-thread aggregation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from syscall_tracer.model import (
+    SEVERITY_WEIGHT,
+    Analysis,
+    Event,
+    Finding,
+    ProcessScore,
+    score_severity,
+)
+from syscall_tracer.rules import Rule, matches_step
+
+_MAX_PARTIALS_PER_KEY = 256
+
+
+@dataclass
+class _Partial:
+    """A sequence match in progress."""
+
+    rule: Rule
+    step_index: int
+    start: float
+    events: list[Event] = field(default_factory=list)
+    captures: dict[str, str] = field(default_factory=dict)
+
+
+def _capture(step_capture: tuple[str, str] | None, event: Event, captures: dict[str, str]) -> None:
+    if step_capture is None:
+        return
+    name, variable = step_capture
+    value = event.get(name)
+    if isinstance(value, str) and value:
+        captures[variable] = value
+
+
+def _process_score(pid: int, tids: set[int], findings: list[Finding]) -> ProcessScore:
+    distinct_rules = {finding.rule_id for finding in findings}
+    weights = sum(SEVERITY_WEIGHT.get(finding.severity, 0) for finding in findings)
+    bonus = 5 * max(0, len(distinct_rules) - 1)
+    score = min(100, weights + bonus)
+    return ProcessScore(
+        pid=pid,
+        tids=sorted(tids),
+        score=score,
+        severity=score_severity(score),
+        findings=len(findings),
+        rules=sorted(distinct_rules),
+    )
+
+
+def analyze(
+    events: list[Event],
+    fmt: str,
+    trace_name: str,
+    rules: list[Rule],
+) -> Analysis:
+    """Run every rule over a trace and aggregate results per process."""
+    ordered = sorted(events, key=lambda event: (event.timestamp, event.index))
+    findings: list[Finding] = []
+    seen: set[tuple[str, int, int, float, str]] = set()
+    tids_by_pid: dict[int, set[int]] = {}
+    for event in ordered:
+        tids_by_pid.setdefault(event.pid, set()).add(event.tid)
+
+    active: dict[tuple[str, int, int | None], list[_Partial]] = {}
+
+    for event in ordered:
+        for rule in rules:
+            scope = None if rule.cross_thread else event.tid
+            key = (rule.id, event.pid, scope)
+            partials = active.setdefault(key, [])
+            if rule.within > 0:
+                cutoff = event.timestamp - rule.within
+                partials[:] = [partial for partial in partials if partial.start >= cutoff]
+            else:
+                partials.clear()
+
+            last_index = len(rule.steps) - 1
+            if last_index == 0:
+                step = rule.steps[0]
+                if matches_step(event, step, {}):
+                    _emit(rule, [event], findings, seen)
+                continue
+
+            extended: list[_Partial] = []
+            for partial in partials:
+                next_index = partial.step_index + 1
+                step = rule.steps[next_index]
+                if not matches_step(event, step, partial.captures):
+                    continue
+                captures = dict(partial.captures)
+                _capture(step.capture, event, captures)
+                chain = [*partial.events, event]
+                if next_index == last_index:
+                    _emit(rule, chain, findings, seen)
+                else:
+                    extended.append(
+                        _Partial(
+                            rule=rule,
+                            step_index=next_index,
+                            start=partial.start,
+                            events=chain,
+                            captures=captures,
+                        )
+                    )
+
+            first_step = rule.steps[0]
+            if matches_step(event, first_step, {}):
+                captures = {}
+                _capture(first_step.capture, event, captures)
+                extended.append(
+                    _Partial(
+                        rule=rule,
+                        step_index=0,
+                        start=event.timestamp,
+                        events=[event],
+                        captures=captures,
+                    )
+                )
+
+            partials.extend(extended)
+            if len(partials) > _MAX_PARTIALS_PER_KEY:
+                del partials[: len(partials) - _MAX_PARTIALS_PER_KEY]
+
+    findings.sort(key=lambda finding: (finding.start, finding.pid, finding.rule_id))
+    findings_by_pid: dict[int, list[Finding]] = {pid: [] for pid in tids_by_pid}
+    for finding in findings:
+        findings_by_pid.setdefault(finding.pid, []).append(finding)
+    processes = [
+        _process_score(pid, tids, findings_by_pid.get(pid, [])) for pid, tids in tids_by_pid.items()
+    ]
+    processes.sort(key=lambda process: (-process.score, process.pid))
+
+    return Analysis(
+        trace=trace_name,
+        fmt=fmt,
+        events=ordered,
+        findings=findings,
+        processes=processes,
+        rules_loaded=len(rules),
+    )
+
+
+def _emit(
+    rule: Rule,
+    events: list[Event],
+    findings: list[Finding],
+    seen: set[tuple[str, int, int, float, str]],
+) -> None:
+    first = events[0]
+    last = events[-1]
+    key = (rule.id, last.pid, last.tid, last.timestamp, last.raw)
+    if key in seen:
+        return
+    seen.add(key)
+    findings.append(
+        Finding(
+            rule_id=rule.id,
+            rule_name=rule.name,
+            severity=rule.severity,
+            pid=last.pid,
+            tid=last.tid,
+            start=first.timestamp,
+            end=last.timestamp,
+            evidence=events,
+            score=SEVERITY_WEIGHT.get(rule.severity, 0),
+        )
+    )

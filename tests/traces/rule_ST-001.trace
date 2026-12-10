@@ -1,0 +1,3 @@
+1101  1700000100.100000 openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = 3</etc/shadow>
+1101  1700000100.100200 read(3</etc/shadow>, "root:*:19000:0:99999:7:::\n", 4096) = 25
+1101  1700000100.100400 close(3) = 0

@@ -1,0 +1,9 @@
+4242  1700003000.050000 clone(child_stack=NULL, flags=CLONE_VM|CLONE_FS|CLONE_THREAD|CLONE_SIGHAND, 0) = 4243
+4242  1700003000.100000 openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = 3</etc/shadow>
+4242  1700003000.200000 openat(AT_FDCWD, "/etc/cron.d/updater", O_WRONLY|O_CREAT, 0644) = 4</etc/cron.d/updater>
+4242  1700003000.300000 chmod("/tmp/.k", 04755) = 0
+4242  1700003000.400000 socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) = 5
+4242  1700003000.500000 connect(5, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr("203.0.113.9")}, 16) = 0
+4242  1700003000.600000 unlink("/var/log/syslog") = 0
+4242  1700003000.700000 execve("/bin/sh", ["/bin/sh", "-c", "echo pwned"], 0x7ffd3a1b2c30) = 0
+4243  1700003000.800000 openat(AT_FDCWD, "/proc/4242/mem", O_RDWR) = 6</proc/4242/mem>

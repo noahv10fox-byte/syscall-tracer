@@ -1,0 +1,132 @@
+"""Command-line interface for syscall-tracer."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from syscall_tracer import __version__
+from syscall_tracer.engine import analyze as run_analysis
+from syscall_tracer.model import Analysis
+from syscall_tracer.parser import TraceError, parse_trace
+from syscall_tracer.report import render_json, render_rule_list, render_text
+from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
+
+EXIT_CLEAN = 0
+EXIT_HIGH = 1
+EXIT_ERROR = 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="syscall-tracer",
+        description="Detect malware behavior patterns in Linux syscall traces.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument(
+        "--list-rules",
+        action="store_true",
+        help="print the loaded rules and exit",
+    )
+    parser.add_argument(
+        "--rules",
+        type=Path,
+        default=None,
+        help="rule file to use instead of the bundled YAML",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default=None,
+        help="output format (default: text)",
+    )
+    subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
+    analyze_parser = subparsers.add_parser(
+        "analyze",
+        help="analyze a strace or auditd trace",
+    )
+    analyze_parser.add_argument("trace", help="path to the trace file")
+    analyze_parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default=argparse.SUPPRESS,
+        help="output format (default: text)",
+    )
+    analyze_parser.add_argument(
+        "--rules",
+        type=Path,
+        default=argparse.SUPPRESS,
+        help="rule file to use instead of the bundled YAML",
+    )
+    analyze_parser.add_argument(
+        "--only-rule",
+        action="append",
+        default=None,
+        metavar="ID",
+        help="run only this rule (repeatable)",
+    )
+    return parser
+
+
+def _select_rules(rules: list[Rule], only: list[str] | None) -> list[Rule]:
+    if not only:
+        return rules
+    return [find_rule(rules, rule_id) for rule_id in only]
+
+
+def _print_rules(rules: list[Rule], fmt: str) -> int:
+    print(render_rule_list(rules, fmt))
+    return EXIT_CLEAN
+
+
+def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
+    try:
+        rules = load_rules(args.rules)
+    except RuleError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if args.list_rules:
+        return _print_rules(rules, fmt)
+    if args.command != "analyze":
+        print("error: a command is required: analyze <trace> or --list-rules", file=sys.stderr)
+        return EXIT_ERROR
+
+    try:
+        selected = _select_rules(rules, args.only_rule)
+    except RuleError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    try:
+        text = Path(args.trace).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    try:
+        parsed = parse_trace(text)
+    except TraceError as exc:
+        print(f"error: {args.trace}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    analysis: Analysis = run_analysis(parsed.events, parsed.fmt, str(args.trace), selected)
+    if fmt == "json":
+        print(json.dumps(render_json(analysis), indent=2))
+    else:
+        print(render_text(analysis, selected))
+    return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Entry point. Returns 0 when clean, 1 on high findings, 2 on errors."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    fmt = args.format or "text"
+    return _analyze_file(args, fmt)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

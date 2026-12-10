@@ -1,0 +1,2 @@
+1110  1700001000.100000 openat(AT_FDCWD, "/tmp/.cache/payload", O_WRONLY|O_CREAT, 0755) = 3</tmp/.cache/payload>
+1110  1700001000.500000 execve("/tmp/.cache/payload", ["/tmp/.cache/payload"], 0x7ffd3a1b2c30) = 0

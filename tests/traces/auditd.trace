@@ -1,0 +1,7 @@
+type=SYSCALL msg=audit(1700005000.100:101): arch=c000003e syscall=59 success=yes exit=0 a0=55d0 a1=55d1 a2=55d2 a3=8 items=2 ppid=1 pid=3001 auid=0 uid=0 gid=0 euid=0 comm="sh" exe="/bin/sh" key="exec"
+type=EXECVE msg=audit(1700005000.100:101): argc=3 a0="sh" a1="-c" a2="id"
+type=CWD msg=audit(1700005000.100:101): cwd="/root"
+type=SYSCALL msg=audit(1700005000.200:102): arch=c000003e syscall=42 success=yes exit=0 a0=3 a1=55d3 a2=16 a3=0 items=0 ppid=1 pid=3001 auid=0 uid=0 gid=0 euid=0 comm="sh" exe="/bin/sh" key="net"
+type=SOCKADDR msg=audit(1700005000.200:102): saddr=0200115C5DB8D3A2
+type=SYSCALL msg=audit(1700005000.300:103): arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c a1=55d4 a2=241 a3=1b6 items=2 ppid=1 pid=3002 auid=0 uid=0 gid=0 euid=0 comm="bash" exe="/bin/bash" key="persist"
+type=PATH msg=audit(1700005000.300:103): item=0 name="/etc/cron.d/persist" inode=1 dev=00:1a mode=0100644 ouid=0 ogid=0 rdev=00:00 nametype=CREATE

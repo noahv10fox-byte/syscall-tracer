@@ -1,0 +1,136 @@
+"""Text and JSON reporters."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from syscall_tracer import __version__
+from syscall_tracer.model import Analysis, Finding, severity_rank
+from syscall_tracer.rules import Rule, describe_rule
+
+
+def format_time(value: float | None, style: str = "iso") -> str:
+    """Format seconds as ISO-8601 (epoch traces) or clock time (clock traces)."""
+    if value is None:
+        return "-"
+    if style == "seconds":
+        return f"{value:.6f}"
+    if value < 86_400:
+        hours = int(value // 3600)
+        minutes = int(value % 3600 // 60)
+        seconds = value % 60
+        return f"{hours:02d}:{minutes:02d}:{seconds:09.6f}"
+    moment = datetime.fromtimestamp(value, tz=timezone.utc)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _finding_detail(finding: Finding) -> str:
+    paths: list[str] = []
+    ports: list[str] = []
+    for event in finding.evidence:
+        path = event.get("path")
+        if isinstance(path, str) and path not in paths:
+            paths.append(path)
+        port = event.get("port")
+        if isinstance(port, int):
+            ports.append(str(port))
+    parts: list[str] = []
+    if paths:
+        parts.append("paths=" + ",".join(paths))
+    if ports:
+        parts.append("ports=" + ",".join(ports))
+    return " ".join(parts)
+
+
+def render_text(analysis: Analysis, rules: list[Rule]) -> str:
+    """Human-readable report."""
+    counts = analysis.counts()
+    lines: list[str] = []
+    lines.append(f"syscall-tracer {__version__}")
+    lines.append(f"Trace:   {analysis.trace} ({analysis.fmt})")
+    span = ""
+    if analysis.start is not None and analysis.end is not None:
+        span = f" | span {format_time(analysis.start)} -> {format_time(analysis.end)}"
+    lines.append(
+        f"Events:  {len(analysis.events)}"
+        f" | processes {len(analysis.pids)}"
+        f" | threads {analysis.thread_count}"
+        f" | rules {len(rules)}"
+        f"{span}"
+    )
+    lines.append(
+        "Findings:"
+        f" {len(analysis.findings)}"
+        f" (high {counts.get('high', 0)},"
+        f" medium {counts.get('medium', 0)},"
+        f" low {counts.get('low', 0)})"
+    )
+    lines.append("")
+
+    if analysis.findings:
+        lines.append("Findings")
+        for finding in analysis.findings:
+            lines.append(
+                f"[{finding.severity.upper():<6}] {finding.rule_id} {finding.rule_name}"
+                f" | pid {finding.pid} tid {finding.tid}"
+                f" | {format_time(finding.start)}"
+            )
+            detail = _finding_detail(finding)
+            if detail:
+                lines.append(f"         {detail}")
+            for event in finding.evidence:
+                lines.append(f"         {event.raw}")
+            lines.append("")
+    else:
+        lines.append("Findings")
+        lines.append("none")
+        lines.append("")
+
+    lines.append("Process scores")
+    if analysis.processes:
+        for process in analysis.processes:
+            rules_text = ",".join(process.rules) if process.rules else "-"
+            lines.append(
+                f"  pid {process.pid:<7} score {process.score:>3}/100"
+                f" [{process.severity}]"
+                f" findings {process.findings}"
+                f" rules {rules_text}"
+            )
+    else:
+        lines.append("  none")
+    return "\n".join(lines)
+
+
+def render_json(analysis: Analysis) -> dict[str, Any]:
+    """JSON-ready report."""
+    return analysis.to_dict()
+
+
+def render_rule_list(rules: list[Rule], fmt: str) -> str:
+    """``--list-rules`` output in text or JSON."""
+    if fmt == "json":
+        import json
+
+        payload = {
+            "rules": [
+                {
+                    "id": rule.id,
+                    "name": rule.name,
+                    "description": rule.description,
+                    "severity": rule.severity,
+                    "tags": list(rule.tags),
+                    "steps": [list(step.syscalls) for step in rule.steps],
+                    "within": rule.within,
+                    "cross_thread": rule.cross_thread,
+                }
+                for rule in rules
+            ]
+        }
+        return json.dumps(payload, indent=2)
+    lines = [f"syscall-tracer {__version__}: {len(rules)} rules"]
+    lines.append("")
+    for rule in sorted(rules, key=lambda item: (-severity_rank(item.severity), item.id)):
+        lines.append(describe_rule(rule))
+        lines.append(f"          {rule.description}")
+    return "\n".join(lines)

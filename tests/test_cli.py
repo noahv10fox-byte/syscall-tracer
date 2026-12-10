@@ -1,0 +1,180 @@
+"""CLI tests: exit codes, formats, filters and rule listing."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from syscall_tracer.cli import main
+from syscall_tracer.report import format_time
+from tests.helpers import TRACES
+
+
+def run(args: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
+    code = main(args)
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_clean_trace_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = run(["analyze", str(TRACES / "clean.trace")], capsys)
+    assert code == 0
+    assert "Findings: 0" in out
+    assert "none" in out
+    assert err == ""
+
+
+def test_high_findings_exit_one(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "multi.trace")], capsys)
+    assert code == 1
+    assert "ST-001" in out
+    assert "Process scores" in out
+    assert "score 100/100" in out
+
+
+def test_medium_only_findings_exit_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "rule_ST-009.trace")], capsys)
+    assert code == 0
+    assert "ST-009" in out
+    assert "medium 1" in out
+
+
+def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "json"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    assert payload["tool"] == "syscall-tracer"
+    assert payload["summary"]["findings"] == 9
+    assert payload["summary"]["high"] >= 1
+    assert payload["summary"]["processes"] == 1
+    assert payload["findings"][0]["evidence"]
+    assert payload["processes"][0]["score"] == 100
+    assert "start_seconds" in payload["findings"][0]
+
+
+def test_json_before_subcommand(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["--format", "json", "analyze", str(TRACES / "clean.trace")], capsys)
+    assert code == 0
+    assert json.loads(out)["summary"]["findings"] == 0
+
+
+def test_missing_file_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(["analyze", "does-not-exist.trace"], capsys)
+    assert code == 2
+    assert "cannot read trace" in err
+
+
+def test_unparsable_file_exits_two(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "junk.trace"
+    path.write_text("hello world\n", encoding="utf-8")
+    code, _, err = run(["analyze", str(path)], capsys)
+    assert code == 2
+    assert "no parsable syscall events" in err
+
+
+def test_missing_rules_file_exits_two(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(
+        ["analyze", str(TRACES / "clean.trace"), "--rules", str(tmp_path / "missing.yaml")],
+        capsys,
+    )
+    assert code == 2
+    assert "cannot read rule file" in err
+
+
+def test_only_rule_selects_one_rule(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(
+        [
+            "analyze",
+            str(TRACES / "multi.trace"),
+            "--only-rule",
+            "ST-008",
+            "--format",
+            "json",
+        ],
+        capsys,
+    )
+    assert code == 1
+    payload = json.loads(out)
+    assert [finding["rule_id"] for finding in payload["findings"]] == ["ST-008"]
+    assert payload["summary"]["rules_loaded"] == 1
+
+
+def test_only_rule_without_match_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(
+        ["analyze", str(TRACES / "multi.trace"), "--only-rule", "ST-005"],
+        capsys,
+    )
+    assert code == 0
+    assert "Findings: 0" in out
+
+
+def test_unknown_rule_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(["analyze", str(TRACES / "clean.trace"), "--only-rule", "NOPE"], capsys)
+    assert code == 2
+    assert "unknown rule id" in err
+
+
+def test_list_rules_text(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["--list-rules"], capsys)
+    assert code == 0
+    assert "16 rules" in out
+    assert "ST-016" in out
+
+
+def test_list_rules_json(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["--list-rules", "--format", "json"], capsys)
+    assert code == 0
+    payload = json.loads(out)
+    assert len(payload["rules"]) == 16
+    rule = payload["rules"][0]
+    assert rule["steps"]
+    assert rule["severity"] in {"low", "medium", "high"}
+
+
+def test_list_rules_with_after_subcommand_rules_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "rules.yaml"
+    path.write_text(
+        """
+version: 1
+rules:
+  - id: C-1
+    name: custom
+    description: custom rule
+    severity: low
+    match: {syscall: openat}
+""",
+        encoding="utf-8",
+    )
+    code, out, _ = run(["analyze", str(TRACES / "clean.trace"), "--rules", str(path)], capsys)
+    assert code == 0
+    assert "rules 1" in out
+
+
+def test_no_command_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run([], capsys)
+    assert code == 2
+    assert "a command is required" in err
+
+
+def test_auditd_input(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "auditd.trace")], capsys)
+    assert code == 1
+    assert "auditd" in out
+    assert "ST-008" in out
+
+
+def test_version_flag_exits_zero() -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--version"])
+    assert excinfo.value.code == 0
+
+
+def test_format_time_variants() -> None:
+    assert format_time(None) == "-"
+    assert format_time(1700000000.5).startswith("2023-11-14T22:13:20")
+    assert format_time(3661.25).startswith("01:01:01")
+    assert format_time(12.5, "seconds") == "12.500000"

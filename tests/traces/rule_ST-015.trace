@@ -1,0 +1,3 @@
+1115  1700001500.100000 readlink("/proc/self/exe", "/opt/app/agent", 4096) = 14
+1115  1700001500.300000 openat(AT_FDCWD, "/opt/app/agent", O_RDONLY) = 3</opt/app/agent>
+1115  1700001500.600000 openat(AT_FDCWD, "/tmp/agent", O_WRONLY|O_CREAT, 0755) = 4</tmp/agent>

@@ -1,0 +1,2 @@
+1116  1700001600.100000 openat(AT_FDCWD, "/root/.ssh/authorized_keys", O_WRONLY|O_APPEND) = 3</root/.ssh/authorized_keys>
+1116  1700001600.200000 write(3</root/.ssh/authorized_keys>, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIattacker\n", 48) = 48

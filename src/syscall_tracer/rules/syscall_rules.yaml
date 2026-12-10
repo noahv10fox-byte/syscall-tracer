@@ -1,0 +1,276 @@
+version: 1
+rules:
+  - id: ST-001
+    name: Sensitive credential read
+    description: >-
+      Process opens a credential store such as /etc/shadow, an SSH private key,
+      an AWS or Docker credential file, or an authorized_keys file for reading.
+    severity: high
+    tags: [credential-access]
+    match:
+      syscall: [open, openat, openat2]
+      args:
+        path:
+          glob:
+            - /etc/shadow
+            - /etc/gshadow
+            - /etc/sudoers
+            - /root/.ssh/*
+            - "*/id_rsa"
+            - "*/id_ed25519"
+            - "*/id_ecdsa"
+            - "*/.aws/credentials"
+            - "*/.docker/config.json"
+            - "*/.kube/config"
+            - "*/authorized_keys"
+        flags:
+          has_any: [O_RDONLY]
+
+  - id: ST-002
+    name: Configuration write under /etc
+    description: >-
+      Process opens a file under /etc for writing, creating or truncating it.
+      This covers ld.so.preload, profile.d, passwd/shadow replacement and
+      systemd unit drops.
+    severity: high
+    tags: [persistence, defense-evasion]
+    match:
+      syscall: [open, openat, openat2, creat]
+      args:
+        path:
+          glob: ["/etc/*"]
+        flags:
+          has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
+
+  - id: ST-003
+    name: Configuration replace under /etc
+    description: >-
+      Process renames, hard-links or symlinks a file into /etc, a common way to
+      swap a system binary or drop /etc/ld.so.preload without an open() write.
+    severity: high
+    tags: [persistence, defense-evasion]
+    match:
+      syscall: [rename, renameat, renameat2, link, linkat, symlink, symlinkat]
+      args:
+        path2:
+          glob: ["/etc/*"]
+
+  - id: ST-004
+    name: Cron or at job written
+    description: >-
+      Process opens a cron table, cron drop-in or at job for writing, which gives
+      repeated execution after the current session ends.
+    severity: high
+    tags: [persistence]
+    match:
+      syscall: [open, openat, openat2, creat]
+      args:
+        path:
+          glob:
+            - "/etc/cron*"
+            - "/var/spool/cron/*"
+            - "/var/spool/at/*"
+        flags:
+          has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
+
+  - id: ST-005
+    name: crontab command executed
+    description: >-
+      Process runs the crontab utility, which can install a job for any user
+      without touching the spool file directly.
+    severity: medium
+    tags: [persistence]
+    match:
+      syscall: [execve, execveat]
+      args:
+        path:
+          glob: ["*/crontab"]
+
+  - id: ST-006
+    name: Shell spawned with a command
+    description: >-
+      Process runs a POSIX shell with -c, the usual way malware runs a payload,
+      downloads a second stage or pivots into another account.
+    severity: medium
+    tags: [execution]
+    match:
+      syscall: [execve, execveat]
+      args:
+        path:
+          glob: ["*/sh", "*/bash", "*/dash", "*/zsh", "*/ksh", "*/busybox"]
+        argv:
+          contains: ["-c"]
+
+  - id: ST-007
+    name: Outbound connection to an unusual port
+    description: >-
+      Process opens a TCP connection to a port outside the common web, SSH, DNS
+      and NTP set, and not to a loopback address.
+    severity: medium
+    tags: [command-and-control]
+    match:
+      syscall: [connect]
+      args:
+        port:
+          not_in: [22, 53, 80, 123, 443]
+        ip:
+          not_glob: ["127.*", "::1", "0.0.0.0", "localhost"]
+
+  - id: ST-008
+    name: Outbound connection to a known C2 port
+    description: >-
+      Process connects to a port often used by backdoors and botnets (4444,
+      1337, 31337, 6667, 9001, 9999, 12345, 4443).
+    severity: high
+    tags: [command-and-control]
+    match:
+      syscall: [connect]
+      args:
+        port:
+          in: [1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337]
+
+  - id: ST-009
+    name: SUID or SGID bit set
+    description: >-
+      Process changes permissions to set the SUID or SGID bit, which can give a
+      low privilege user root execution.
+    severity: medium
+    tags: [privilege-escalation]
+    match:
+      syscall: [chmod, fchmod, fchmodat]
+      args:
+        mode:
+          any_bits: ["0o4000", "0o2000"]
+
+  - id: ST-010
+    name: Drop and execute from a world-writable directory
+    description: >-
+      Process creates a file under /tmp, /dev/shm or /var/tmp and then executes
+      exactly that file within 30 seconds.
+    severity: high
+    tags: [execution]
+    within: 30
+    sequence:
+      - syscall: [open, openat, openat2, creat]
+        args:
+          path:
+            glob: ["/tmp/*", "/dev/shm/*", "/var/tmp/*"]
+          flags:
+            has_all: [O_CREAT]
+        capture:
+          path: staged
+      - syscall: [execve, execveat]
+        args:
+          path:
+            from: staged
+
+  - id: ST-011
+    name: ptrace process injection
+    description: >-
+      Process attaches to another process with ptrace or rewrites its memory and
+      registers, the classic process injection technique on Linux.
+    severity: high
+    tags: [defense-evasion, process-injection]
+    match:
+      syscall: [ptrace]
+      args:
+        request:
+          in:
+            - PTRACE_ATTACH
+            - PTRACE_SEIZE
+            - PTRACE_POKETEXT
+            - PTRACE_POKEDATA
+            - PTRACE_SETREGS
+
+  - id: ST-012
+    name: Write to another process memory
+    description: >-
+      Process opens /proc/<pid>/mem for writing, another route to inject code into
+      a running process.
+    severity: high
+    tags: [defense-evasion, process-injection]
+    match:
+      syscall: [open, openat, openat2]
+      args:
+        path:
+          regex: "^/proc/[0-9]+/mem$"
+        flags:
+          has_any: [O_WRONLY, O_RDWR]
+
+  - id: ST-013
+    name: Log or shell history deletion
+    description: >-
+      Process unlinks or truncates a file under /var/log or a shell history file,
+      which removes evidence of earlier activity.
+    severity: high
+    tags: [defense-evasion]
+    match:
+      syscall: [unlink, unlinkat, truncate]
+      args:
+        path:
+          glob:
+            - "/var/log/*"
+            - "*/.bash_history"
+            - "*/.zsh_history"
+            - "*/wtmp"
+            - "*/btmp"
+            - "*/lastlog"
+
+  - id: ST-014
+    name: Service persistence command
+    description: >-
+      Process enables or starts a service with systemctl, update-rc.d or
+      chkconfig, so the payload restarts after a reboot.
+    severity: high
+    tags: [persistence]
+    match:
+      syscall: [execve, execveat]
+      args:
+        path:
+          glob: ["*/systemctl", "*/update-rc.d", "*/chkconfig", "*/service"]
+        argv:
+          contains: ["enable", "start", "daemon-reload"]
+
+  - id: ST-015
+    name: Self-copy of the running binary
+    description: >-
+      Process reads the target of /proc/self/exe, opens that same file for
+      reading and writes a new file under /tmp, /dev/shm or /var/tmp within 20
+      seconds. This is a common way to stage a copy of the dropper.
+    severity: high
+    tags: [defense-evasion, staging]
+    within: 20
+    sequence:
+      - syscall: [readlink, readlinkat]
+        args:
+          path:
+            equals: /proc/self/exe
+        capture:
+          target: exe
+      - syscall: [open, openat, openat2]
+        args:
+          path:
+            from: exe
+          flags:
+            has_any: [O_RDONLY]
+      - syscall: [open, openat, openat2, creat]
+        args:
+          path:
+            glob: ["/tmp/*", "/dev/shm/*", "/var/tmp/*"]
+          flags:
+            has_all: [O_CREAT]
+
+  - id: ST-016
+    name: SSH authorized_keys write
+    description: >-
+      Process opens an authorized_keys file for writing, which installs a
+      persistent SSH key for the compromised account.
+    severity: high
+    tags: [persistence, credential-access]
+    match:
+      syscall: [open, openat, openat2]
+      args:
+        path:
+          glob: ["*/authorized_keys"]
+        flags:
+          has_any: [O_WRONLY, O_RDWR, O_CREAT, O_APPEND]

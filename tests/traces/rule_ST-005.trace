@@ -1,0 +1,1 @@
+1105  1700000500.100000 execve("/usr/bin/crontab", ["crontab", "-u", "root", "/tmp/job"], 0x7ffd3a1b2c30) = 0
