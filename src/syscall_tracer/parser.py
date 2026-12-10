@@ -510,6 +510,140 @@ _X86_64_SYSCALLS = {
     438: "pidfd_getfd",
 }
 
+_AARCH64_SYSCALLS = {
+    0: "io_setup",
+    19: "eventfd2",
+    23: "dup",
+    24: "dup3",
+    29: "ioctl",
+    33: "mknodat",
+    34: "mkdirat",
+    35: "unlinkat",
+    36: "symlinkat",
+    37: "linkat",
+    38: "renameat",
+    39: "umount2",
+    40: "mount",
+    45: "truncate",
+    46: "ftruncate",
+    48: "faccessat",
+    49: "chdir",
+    51: "chroot",
+    52: "fchmod",
+    53: "fchmodat",
+    54: "fchownat",
+    55: "fchown",
+    56: "openat",
+    57: "close",
+    59: "pipe2",
+    61: "getdents64",
+    62: "lseek",
+    63: "read",
+    64: "write",
+    65: "readv",
+    66: "writev",
+    67: "pread64",
+    68: "pwrite64",
+    73: "ppoll",
+    76: "splice",
+    78: "readlinkat",
+    79: "newfstatat",
+    80: "fstat",
+    81: "sync",
+    82: "fsync",
+    83: "fdatasync",
+    88: "utimensat",
+    93: "exit",
+    94: "exit_group",
+    95: "waitid",
+    96: "set_tid_address",
+    97: "unshare",
+    98: "futex",
+    101: "nanosleep",
+    105: "init_module",
+    106: "delete_module",
+    113: "clock_gettime",
+    116: "syslog",
+    117: "ptrace",
+    124: "sched_yield",
+    129: "kill",
+    130: "tkill",
+    131: "tgkill",
+    134: "rt_sigaction",
+    135: "rt_sigprocmask",
+    139: "rt_sigreturn",
+    144: "setgid",
+    146: "setuid",
+    147: "setresuid",
+    149: "setresgid",
+    160: "uname",
+    163: "getrlimit",
+    164: "setrlimit",
+    167: "prctl",
+    172: "getpid",
+    173: "getppid",
+    174: "getuid",
+    175: "geteuid",
+    176: "getgid",
+    177: "getegid",
+    178: "gettid",
+    198: "socket",
+    199: "socketpair",
+    200: "bind",
+    201: "listen",
+    202: "accept",
+    203: "connect",
+    204: "getsockname",
+    205: "getpeername",
+    206: "sendto",
+    207: "recvfrom",
+    208: "setsockopt",
+    209: "getsockopt",
+    210: "shutdown",
+    211: "sendmsg",
+    212: "recvmsg",
+    214: "brk",
+    215: "munmap",
+    216: "mremap",
+    220: "clone",
+    221: "execve",
+    222: "mmap",
+    226: "mprotect",
+    233: "madvise",
+    240: "rt_tgsigqueueinfo",
+    242: "accept4",
+    243: "recvmmsg",
+    260: "wait4",
+    261: "prlimit64",
+    269: "sendmmsg",
+    270: "process_vm_readv",
+    271: "process_vm_writev",
+    276: "renameat2",
+    277: "seccomp",
+    278: "getrandom",
+    279: "memfd_create",
+    280: "bpf",
+    281: "execveat",
+    285: "copy_file_range",
+    291: "statx",
+    424: "pidfd_send_signal",
+    425: "io_uring_setup",
+    434: "pidfd_open",
+    435: "clone3",
+    436: "close_range",
+    437: "openat2",
+    438: "pidfd_getfd",
+    439: "faccessat2",
+    441: "epoll_pwait2",
+}
+
+_ARCH_TABLES: dict[str, dict[int, str]] = {
+    "x86_64": _X86_64_SYSCALLS,
+    "aarch64": _AARCH64_SYSCALLS,
+}
+
+_ARCH_IDS: dict[str, str] = {"c000003e": "x86_64", "c00000b7": "aarch64"}
+
 _OPEN_BITS: list[tuple[int, str]] = [
     (0o100, "O_CREAT"),
     (0o200, "O_EXCL"),
@@ -597,10 +731,11 @@ def _audit_event(
         return None
     pid = _audit_int(syscall_record.get("pid")) or 0
     tid = _audit_int(syscall_record.get("tid")) or pid
-    arch = syscall_record.get("arch", "")
+    arch_id = syscall_record.get("arch", "")
+    arch_name = _ARCH_IDS.get(arch_id)
     number = _audit_int(syscall_record.get("syscall"))
-    if arch == "c000003e" and number is not None:
-        syscall = _X86_64_SYSCALLS.get(number, f"syscall_{number}")
+    if arch_name is not None and number is not None:
+        syscall = _ARCH_TABLES[arch_name].get(number, f"syscall_{number}")
     else:
         syscall = f"syscall_{number}" if number is not None else "unknown"
 
@@ -624,7 +759,9 @@ def _audit_event(
         return posixpath.normpath(posixpath.join(cwd, path))
 
     paths = [resolve(path) for path in paths]
-    values: dict[str, Any] = {}
+    values: dict[str, Any] = {"arch": arch_name or arch_id or "unknown"}
+    if arch_name is None:
+        values["arch_supported"] = False
     if paths:
         values["path"] = paths[0]
         if len(paths) > 1:

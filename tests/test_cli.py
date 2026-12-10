@@ -173,6 +173,35 @@ def test_version_flag_exits_zero() -> None:
     assert excinfo.value.code == 0
 
 
+def test_unknown_architecture_warns(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "unknown.trace"
+    path.write_text(
+        "type=SYSCALL msg=audit(1700000000.100:1): arch=deadbeef syscall=42 "
+        "success=yes exit=0 a0=3 a1=0 a2=16 a3=0 pid=92 tid=92\n",
+        encoding="utf-8",
+    )
+    code, out, _ = run(["analyze", str(path)], capsys)
+    assert code == 0
+    assert "unsupported architecture 'deadbeef'" in out
+    assert "syscall_<n>" in out
+
+
+def test_unknown_architecture_warning_in_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "unknown.trace"
+    path.write_text(
+        "type=SYSCALL msg=audit(1700000000.100:1): arch=deadbeef syscall=42 "
+        "success=yes exit=0 a0=3 a1=0 a2=16 a3=0 pid=92 tid=92\n",
+        encoding="utf-8",
+    )
+    code, out, _ = run(["analyze", str(path), "--format", "json"], capsys)
+    payload = json.loads(out)
+    assert code == 0
+    assert payload["warnings"]
+    assert "deadbeef" in payload["warnings"][0]
+
+
 def test_format_time_variants() -> None:
     assert format_time(None) == "-"
     assert format_time(1700000000.5).startswith("2023-11-14T22:13:20")

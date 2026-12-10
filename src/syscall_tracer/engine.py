@@ -63,8 +63,12 @@ def analyze(
     findings: list[Finding] = []
     seen: set[tuple[str, int, int, float, str]] = set()
     tids_by_pid: dict[int, set[int]] = {}
+    arch_counts: dict[str, int] = {}
     for event in ordered:
         tids_by_pid.setdefault(event.pid, set()).add(event.tid)
+        if event.get("arch_supported") is False:
+            arch = str(event.get("arch") or "unknown")
+            arch_counts[arch] = arch_counts.get(arch, 0) + 1
 
     active: dict[tuple[str, int, int | None], list[_Partial]] = {}
 
@@ -135,6 +139,11 @@ def analyze(
     ]
     processes.sort(key=lambda process: (-process.score, process.pid))
 
+    warnings = [
+        f"{count} syscall(s) on unsupported architecture '{arch}' were not decoded "
+        "and keep the syscall_<n> name"
+        for arch, count in sorted(arch_counts.items())
+    ]
     return Analysis(
         trace=trace_name,
         fmt=fmt,
@@ -142,6 +151,7 @@ def analyze(
         findings=findings,
         processes=processes,
         rules_loaded=len(rules),
+        warnings=warnings,
     )
 
 

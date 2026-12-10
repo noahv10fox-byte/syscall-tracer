@@ -66,6 +66,8 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
         f" medium {counts.get('medium', 0)},"
         f" low {counts.get('low', 0)})"
     )
+    for warning in analysis.warnings:
+        lines.append(f"Warning: {warning}")
     lines.append("")
 
     if analysis.findings:
