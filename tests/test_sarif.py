@@ -1,0 +1,70 @@
+"""SARIF output: schema validation and rule ids."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+from syscall_tracer.cli import main
+from syscall_tracer.rules import load_rules
+from tests.helpers import TRACES
+
+ROOT = Path(__file__).resolve().parent.parent
+SARIF_SCHEMA = ROOT / "schema" / "sarif-2.1.0.json"
+LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
+
+
+def run(args: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
+    code = main(args)
+    captured = capsys.readouterr()
+    return code, captured.out
+
+
+def test_sarif_output_validates_against_schema(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run(["analyze", str(TRACES / "multi.trace"), "--format", "sarif"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    schema = json.loads(SARIF_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.validate(instance=payload, schema=schema)
+    assert payload["version"] == "2.1.0"
+
+
+def test_sarif_declares_one_rule_per_bundled_rule(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run(["analyze", str(TRACES / "multi.trace"), "--format", "sarif"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    driver = payload["runs"][0]["tool"]["driver"]
+    assert len(driver["rules"]) == 18
+    ids = [rule["id"] for rule in driver["rules"]]
+    assert len(set(ids)) == 18
+
+
+def test_sarif_results_carry_valid_rule_ids(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run(["analyze", str(TRACES / "multi.trace"), "--format", "sarif"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    run_obj = payload["runs"][0]
+    driver = run_obj["tool"]["driver"]
+    rule_ids = {rule["id"] for rule in driver["rules"]}
+    assert len(rule_ids) == 18
+    severity_by_id = {rule.id: rule.severity for rule in load_rules()}
+    results = run_obj["results"]
+    assert results
+    trace_uri = str(TRACES / "multi.trace")
+    for result in results:
+        assert result["ruleId"] in rule_ids
+        assert result["level"] == LEVELS[severity_by_id[result["ruleId"]]]
+        location = result["locations"][0]["physicalLocation"]
+        assert location["artifactLocation"]["uri"] == trace_uri
+
+
+def test_sarif_clean_trace_has_no_results(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run(["analyze", str(TRACES / "clean.trace"), "--format", "sarif"], capsys)
+    assert code == 0
+    payload = json.loads(out)
+    run_obj = payload["runs"][0]
+    assert len(run_obj["tool"]["driver"]["rules"]) == 18
+    assert run_obj["results"] == []

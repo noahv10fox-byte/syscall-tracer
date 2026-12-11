@@ -22,6 +22,13 @@
 - py.typed declared as package data; tests check that the pyproject,
   package and schema versions agree.
 - AGENTS.md updated with commands, Python 3.11+ and the coverage gate.
+- `--format sarif`: SARIF 2.1.0 output. It declares one rule per each of the
+  18 rules, maps each severity to a SARIF level (critical and high to `error`,
+  medium to `warning`, low to `note`), and puts the trace location in each
+  result `locations`. The output validates against `schema/sarif-2.1.0.json`.
+- `syscall-tracer rules` command: lists the 18 rules with id, severity, ATT&CK
+  tactic and a phrase of what each detects. Rules can declare an `attack`
+  field with the ATT&CK tactic.
 
 ### Changed
 

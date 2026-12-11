@@ -12,7 +12,14 @@ from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
 from syscall_tracer.model import Analysis, normalize_severity
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
-from syscall_tracer.report import render_json, render_markdown, render_rule_list, render_text
+from syscall_tracer.report import (
+    render_json,
+    render_markdown,
+    render_rule_list,
+    render_rules_list,
+    render_sarif,
+    render_text,
+)
 from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
 
 EXIT_CLEAN = 0
@@ -48,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json", "markdown"),
+        choices=("text", "json", "markdown", "sarif"),
         default=None,
         help="output format (default: text)",
     )
@@ -60,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_parser.add_argument("trace", help="path to the trace file, or - for stdin")
     analyze_parser.add_argument(
         "--format",
-        choices=("text", "json", "markdown"),
+        choices=("text", "json", "markdown", "sarif"),
         default=argparse.SUPPRESS,
         help="output format (default: text)",
     )
@@ -90,6 +97,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="low",
         metavar="LEVEL",
         help=("hide findings below this level: 1-4 or baja, media, alta, crítica (default: low)"),
+    )
+    rules_parser = subparsers.add_parser(
+        "rules",
+        help="list the loaded rules",
+    )
+    rules_parser.add_argument(
+        "--rules",
+        type=Path,
+        default=argparse.SUPPRESS,
+        help="rule file to use instead of the bundled YAML",
     )
     return parser
 
@@ -178,6 +195,8 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
         print(json.dumps(render_json(analysis), indent=2))
     elif fmt == "markdown":
         print(render_markdown(analysis, selected))
+    elif fmt == "sarif":
+        print(json.dumps(render_sarif(analysis, rules), indent=2))
     else:
         print(render_text(analysis, selected))
     if analysis.truncated:
@@ -194,6 +213,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns 0 when clean, 1 on high findings, 2 on errors."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "command", None) == "rules":
+        try:
+            rules = load_rules(getattr(args, "rules", None))
+        except RuleError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+        print(render_rules_list(rules))
+        return EXIT_CLEAN
     fmt = args.format or "text"
     return _analyze_file(args, fmt)
 

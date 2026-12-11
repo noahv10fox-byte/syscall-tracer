@@ -212,3 +212,54 @@ def render_rule_list(rules: list[Rule], fmt: str) -> str:
         lines.append(describe_rule(rule))
         lines.append(f"          {rule.description}")
     return "\n".join(lines)
+
+
+_SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
+
+
+def render_rules_list(rules: list[Rule]) -> str:
+    """``rules`` command output: id, severity, ATT&CK tactic and description."""
+    lines: list[str] = []
+    for rule in sorted(rules, key=lambda item: item.id):
+        attack = rule.attack if rule.attack is not None else "-"
+        lines.append(f"{rule.id}  {rule.severity}  {attack}  {rule.description}")
+    return "\n".join(lines)
+
+
+def render_sarif(analysis: Analysis, rules: list[Rule]) -> dict[str, Any]:
+    """SARIF 2.1.0 document for the analysis."""
+    rule_descriptors = [
+        {
+            "id": rule.id,
+            "name": rule.name,
+            "shortDescription": {"text": rule.name},
+            "fullDescription": {"text": rule.description},
+        }
+        for rule in rules
+    ]
+    results: list[dict[str, Any]] = []
+    for finding in analysis.findings:
+        results.append(
+            {
+                "ruleId": finding.rule_id,
+                "level": _SARIF_LEVEL.get(finding.severity, "warning"),
+                "message": {"text": f"{finding.rule_id}: {finding.rule_name}"},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": analysis.trace}}}],
+            }
+        )
+    return {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "syscall-tracer",
+                        "version": __version__,
+                        "informationUri": "https://github.com/noahv10fox-byte/syscall-tracer",
+                        "rules": rule_descriptors,
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }

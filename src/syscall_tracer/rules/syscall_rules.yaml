@@ -1,6 +1,7 @@
 version: 1
 rules:
   - id: ST-001
+    attack: TA0006
     name: Sensitive credential read
     description: >-
       Process opens a credential store such as /etc/shadow, an SSH private key,
@@ -27,6 +28,7 @@ rules:
           has_any: [O_RDONLY]
 
   - id: ST-002
+    attack: TA0003
     name: Configuration write under /etc
     description: >-
       Process opens a file under /etc for writing, creating or truncating it.
@@ -43,6 +45,7 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-003
+    attack: TA0003
     name: Configuration replace under /etc
     description: >-
       Process renames, hard-links or symlinks a file into /etc, a common way to
@@ -56,6 +59,7 @@ rules:
           glob: ["/etc/*"]
 
   - id: ST-004
+    attack: TA0003
     name: Cron or at job written
     description: >-
       Process opens a cron table, cron drop-in or at job for writing, which gives
@@ -74,6 +78,7 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-005
+    attack: TA0003
     name: crontab command executed
     description: >-
       Process runs the crontab utility, which can install a job for any user
@@ -87,6 +92,7 @@ rules:
           glob: ["*/crontab"]
 
   - id: ST-006
+    attack: TA0002
     name: Shell spawned with a command
     description: >-
       Process runs a POSIX shell with -c, the usual way malware runs a payload,
@@ -102,6 +108,7 @@ rules:
           contains: ["-c"]
 
   - id: ST-007
+    attack: TA0011
     name: Outbound connection to an unusual port
     description: >-
       Process opens a TCP connection to a port outside the common web, SSH, DNS
@@ -117,6 +124,7 @@ rules:
           not_glob: ["127.*", "::1", "0.0.0.0", "localhost"]
 
   - id: ST-008
+    attack: TA0011
     name: Outbound connection to a known C2 port
     description: >-
       Process connects to a port often used by backdoors and botnets (4444,
@@ -130,6 +138,7 @@ rules:
           in: [1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337]
 
   - id: ST-009
+    attack: TA0004
     name: SUID or SGID bit set
     description: >-
       Process changes permissions to set the SUID or SGID bit, which can give a
@@ -143,6 +152,7 @@ rules:
           any_bits: ["0o4000", "0o2000"]
 
   - id: ST-010
+    attack: TA0002
     name: Drop and execute from a world-writable directory
     description: >-
       Process creates a file under /tmp, /dev/shm or /var/tmp and then executes
@@ -165,6 +175,7 @@ rules:
             from: staged
 
   - id: ST-011
+    attack: TA0005
     name: ptrace process injection
     description: >-
       Process attaches to another process with ptrace or rewrites its memory and
@@ -183,6 +194,7 @@ rules:
             - PTRACE_SETREGS
 
   - id: ST-012
+    attack: TA0005
     name: Write to another process memory
     description: >-
       Process opens /proc/<pid>/mem for writing, another route to inject code into
@@ -198,6 +210,7 @@ rules:
           has_any: [O_WRONLY, O_RDWR]
 
   - id: ST-013
+    attack: TA0005
     name: Log or shell history deletion
     description: >-
       Process unlinks or truncates a file under /var/log or a shell history file,
@@ -217,6 +230,7 @@ rules:
             - "*/lastlog"
 
   - id: ST-014
+    attack: TA0003
     name: Service persistence command
     description: >-
       Process enables or starts a service with systemctl, update-rc.d or
@@ -232,6 +246,7 @@ rules:
           contains: ["enable", "start", "daemon-reload"]
 
   - id: ST-015
+    attack: TA0005
     name: Self-copy of the running binary
     description: >-
       Process reads the target of /proc/self/exe, opens that same file for
@@ -261,6 +276,7 @@ rules:
             has_all: [O_CREAT]
 
   - id: ST-017
+    attack: TA0003
     name: systemd unit file written
     description: >-
       Process opens a systemd unit or drop-in for writing. A new or changed unit
@@ -281,6 +297,7 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-018
+    attack: TA0005
     name: LD_PRELOAD in the environment
     description: >-
       Process executes a program with LD_PRELOAD set. The dynamic loader reads
@@ -295,6 +312,7 @@ rules:
           contains: ["LD_PRELOAD="]
 
   - id: ST-016
+    attack: TA0003
     name: SSH authorized_keys write
     description: >-
       Process opens an authorized_keys file for writing, which installs a

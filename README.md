@@ -224,6 +224,32 @@ set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 | ST-017 | systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd` | Package post-install scripts that write unit files |
 | ST-018 | `execve`/`execveat` with `LD_PRELOAD=` in the environment | Profilers, GPU shims and wrappers that use `LD_PRELOAD` |
 
+### Rule list
+
+`syscall-tracer rules` prints one line per rule with the id, severity, ATT&CK
+tactic and a phrase of what it detects:
+
+```console
+ST-001  high  TA0006  Process opens a credential store such as /etc/shadow, an SSH private key, an AWS or Docker credential file, or an authorized_keys file for reading.
+ST-002  high  TA0003  Process opens a file under /etc for writing, creating or truncating it. This covers ld.so.preload, profile.d, passwd/shadow replacement and systemd unit drops.
+ST-003  high  TA0003  Process renames, hard-links or symlinks a file into /etc, a common way to swap a system binary or drop /etc/ld.so.preload without an open() write.
+ST-004  high  TA0003  Process opens a cron table, cron drop-in or at job for writing, which gives repeated execution after the current session ends.
+ST-005  medium  TA0003  Process runs the crontab utility, which can install a job for any user without touching the spool file directly.
+ST-006  medium  TA0002  Process runs a POSIX shell with -c, the usual way malware runs a payload, downloads a second stage or pivots into another account.
+ST-007  medium  TA0011  Process opens a TCP connection to a port outside the common web, SSH, DNS and NTP set, and not to a loopback address.
+ST-008  high  TA0011  Process connects to a port often used by backdoors and botnets (4444, 1337, 31337, 6667, 9001, 9999, 12345, 4443).
+ST-009  medium  TA0004  Process changes permissions to set the SUID or SGID bit, which can give a low privilege user root execution.
+ST-010  high  TA0002  Process creates a file under /tmp, /dev/shm or /var/tmp and then executes exactly that file within 30 seconds.
+ST-011  high  TA0005  Process attaches to another process with ptrace or rewrites its memory and registers, the classic process injection technique on Linux.
+ST-012  high  TA0005  Process opens /proc/<pid>/mem for writing, another route to inject code into a running process.
+ST-013  high  TA0005  Process unlinks or truncates a file under /var/log or a shell history file, which removes evidence of earlier activity.
+ST-014  high  TA0003  Process enables or starts a service with systemctl, update-rc.d or chkconfig, so the payload restarts after a reboot.
+ST-015  high  TA0005  Process reads the target of /proc/self/exe, opens that same file for reading and writes a new file under /tmp, /dev/shm or /var/tmp within 20 seconds. This is a common way to stage a copy of the dropper.
+ST-016  high  TA0003  Process opens an authorized_keys file for writing, which installs a persistent SSH key for the compromised account.
+ST-017  high  TA0003  Process opens a systemd unit or drop-in for writing. A new or changed unit can start a payload at boot or when the service is reloaded.
+ST-018  high  TA0005  Process executes a program with LD_PRELOAD set. The dynamic loader reads the named shared object into the new process, a common way to inject or hide code.
+```
+
 ### Rule format
 
 A single-event rule:
@@ -288,6 +314,24 @@ reads paths from `type=PATH`, argv from `type=EXECVE` and addresses from
 `type=SOCKADDR` (IPv4 and IPv6). Syscall numbers are decoded with the bundled
 x86_64 and aarch64 tables. An architecture outside those tables stays as
 `syscall_<n>`, and the report prints a warning with the architecture id.
+
+## SARIF
+
+`--format sarif` writes a SARIF 2.1.0 file for the analysis. The file
+declares one rule per each of the 18 rules and gives each finding its
+`ruleId`. The severity maps to a SARIF level: critical and high to `error`,
+medium to `warning`, low to `note`. Each result `locations` entry points at
+the trace.
+
+```console
+syscall-tracer analyze examples/intrusion.trace --format sarif > intrusion.sarif
+```
+
+The SARIF 2.1.0 schema is bundled in
+[`schema/sarif-2.1.0.json`](schema/sarif-2.1.0.json). To upload the file to
+GitHub code scanning, save it and use **Code scanning** -> **New analysis**
+-> **Upload SARIF file**, or add a workflow step with
+`github/codeql-action/upload-sarif@v3` and `sarif_file: intrusion.sarif`.
 
 ## Known limits
 

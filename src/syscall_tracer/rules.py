@@ -47,6 +47,7 @@ class Rule:
     steps: tuple[Step, ...]
     within: float = 0.0
     cross_thread: bool = False
+    attack: str | None = None
 
     @property
     def is_sequence(self) -> bool:
@@ -234,6 +235,9 @@ def _parse_rule(raw: Any, position: int) -> Rule:
     cross_thread = raw.get("cross_thread", False)
     if not isinstance(cross_thread, bool):
         raise RuleError(f"rule {rule_id}: 'cross_thread' must be true or false")
+    attack = raw.get("attack")
+    if attack is not None and (not isinstance(attack, str) or not attack.strip()):
+        raise RuleError(f"rule {rule_id}: 'attack' must be a non-empty string")
     return Rule(
         id=rule_id,
         name=str(raw["name"]).strip(),
@@ -243,6 +247,7 @@ def _parse_rule(raw: Any, position: int) -> Rule:
         steps=steps,
         within=float(within),
         cross_thread=cross_thread,
+        attack=attack.strip() if attack is not None else None,
     )
 
 
