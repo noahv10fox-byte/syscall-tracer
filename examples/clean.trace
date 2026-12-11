@@ -1,0 +1,10 @@
+8000 1700000200.100000 execve("/usr/sbin/nginx", ["nginx", "-g", "daemon off;"], 0x7ffd4b2c3d40) = 0
+8000 1700000200.200000 openat(AT_FDCWD, "/var/www/html/index.html", O_RDONLY) = 3</var/www/html/index.html>
+8000 1700000200.300000 read(3</var/www/html/index.html>, "<html><body>ok</body></html>", 1024) = 27
+8000 1700000200.400000 close(3) = 0
+8000 1700000201.000000 openat(AT_FDCWD, "/var/log/nginx/access.log", O_WRONLY|O_APPEND) = 4</var/log/nginx/access.log>
+8000 1700000201.100000 write(4</var/log/nginx/access.log>, "GET / HTTP/1.1", 14) = 14
+8000 1700000201.200000 close(4) = 0
+8000 1700000202.000000 connect(5, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("198.51.100.10")}, 16) = 0
+8000 1700000202.100000 openat(AT_FDCWD, "/etc/nginx/nginx.conf", O_RDONLY) = 6</etc/nginx/nginx.conf>
+8000 1700000202.200000 close(6) = 0
