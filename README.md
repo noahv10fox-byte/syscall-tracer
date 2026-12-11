@@ -72,7 +72,7 @@ intrusion. This is the real text output for the intrusion:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.2.0
+syscall-tracer 0.2.1
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 18 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (high 8, medium 3, low 0)
