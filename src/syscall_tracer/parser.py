@@ -30,6 +30,12 @@ _STRACE_LINE = re.compile(
     r"(?P<body>\S.*)$"
 )
 
+_STRACE_LINE_NO_TS = re.compile(
+    r"^(?:\[pid\s+(?P<bracket>\d+)\]\s*)?"
+    r"(?:(?P<pid>\d+)\s+)?"
+    r"(?P<body>[A-Za-z_][A-Za-z0-9_]*\(.*)$"
+)
+
 _AT_FDCWD = re.compile(r"AT_FDCWD(?:<(?P<cwd>[^>]*)>)?")
 _DIRFD = re.compile(r"^(?P<fd>\d+)<(?P<path>[^>]*)>$")
 _SOCKADDR_FAMILY = re.compile(r"sa_family=([A-Za-z0-9_]+)")
@@ -334,9 +340,19 @@ def parse_strace(lines: list[str]) -> list[Event]:
     for line in lines:
         text = line.rstrip("\r\n")
         match = _STRACE_LINE.match(text)
-        if not match:
-            continue
-        body = match.group("body").strip()
+        if match:
+            body = match.group("body").strip()
+            pid_text = match.group("bracket") or match.group("pid") or "0"
+            timestamp = _parse_timestamp(match.group("ts"))
+        else:
+            fallback = _STRACE_LINE_NO_TS.match(text)
+            if not fallback:
+                continue
+            body = fallback.group("body").strip()
+            pid_text = fallback.group("bracket") or fallback.group("pid") or "0"
+            # strace without -tt has no time column. Keep line order with a
+            # tiny monotonic step so windows still work.
+            timestamp = len(events) * 1e-6
         if not body or body.startswith(("+++", "---", "<...", "strace:")):
             continue
         if "<unfinished" in body:
@@ -358,7 +374,6 @@ def parse_strace(lines: list[str]) -> list[Event]:
         elif "<unfinished" in tail:
             continue
 
-        pid_text = match.group("bracket") or match.group("pid") or "0"
         tid = int(pid_text)
         pid = owners.get(tid, tid)
         args = _split_args(args_text)
@@ -366,7 +381,7 @@ def parse_strace(lines: list[str]) -> list[Event]:
         values = _normalize(name, args, ret, process_fds)
         event = Event(
             index=len(events),
-            timestamp=_parse_timestamp(match.group("ts")),
+            timestamp=timestamp,
             pid=pid,
             tid=tid,
             syscall=name,

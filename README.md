@@ -246,17 +246,25 @@ threads of the same process.
 ## auditd input
 
 `type=SYSCALL` records are accepted too. The parser groups records by audit id,
-maps x86_64 syscall numbers, reads paths from `type=PATH`, argv from
-`type=EXECVE` and addresses from `type=SOCKADDR` (IPv4 and IPv6). Non-x86_64
-architectures appear as `syscall_<n>` because only the x86_64 table is bundled.
+reads paths from `type=PATH`, argv from `type=EXECVE` and addresses from
+`type=SOCKADDR` (IPv4 and IPv6). Syscall numbers are decoded with the bundled
+x86_64 and aarch64 tables. An architecture outside those tables stays as
+`syscall_<n>`, and the report prints a warning with the architecture id.
 
-## Limitations
+## Known limits
 
 - The engine reads a file; it does not join a live trace.
 - Heuristics can miss obfuscated behavior and can flag legitimate admin work.
   Treat findings as leads, not proof.
+- auditd decodes syscall numbers only for x86_64 and aarch64. Other
+  architectures appear as `syscall_<n>` and produce a warning.
+- Thread to process grouping needs `clone(CLONE_THREAD)` in the trace. Without
+  that line, each thread id looks like a separate process.
 - Without `-y`, fd-relative paths stay relative and some path rules can miss.
 - `strace -tt` clock-only traces have no date, so the report shows clock time.
+- The real trace tests run strace on the CI runner. They check that the parser
+  and the rules work on real output, but they do not replace a trace from a
+  compromised machine.
 - auditd support is best-effort: it needs `type=SYSCALL`, and it does not decode
   every syscall's arguments (only the ones the rules use).
 
@@ -271,8 +279,10 @@ pytest --cov=syscall_tracer --cov-fail-under=85
 
 The suite has one trace per rule in `tests/traces/`, a clean trace that must
 produce no findings, a multi-behavior trace, and parser/CLI/rule-validation
-cases. CI runs the four commands on Python 3.10, 3.11 and 3.12, on Ubuntu 22.04
-and Ubuntu 24.04.
+cases. `tests/test_real_traces.py` runs `strace -f -o` on a clean command and on
+a provoked one, and skips only when strace is not installed. CI runs the four
+commands on Python 3.10, 3.11 and 3.12, on Ubuntu 22.04 and Ubuntu 24.04, plus a
+real trace job on Ubuntu 22.04.
 
 ## License
 

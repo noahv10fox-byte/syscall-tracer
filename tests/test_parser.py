@@ -25,6 +25,19 @@ def test_strace_pid_prefix_and_fd_paths() -> None:
     assert second.args["size"] == 4096
 
 
+def test_strace_without_timestamps_is_parsed() -> None:
+    lines = [
+        '1234  openat(AT_FDCWD, "/tmp/x", O_WRONLY|O_CREAT, 0644) = 3</tmp/x>',
+        "1234  close(3) = 0",
+    ]
+    events = parse_strace(lines)
+    assert len(events) == 2
+    assert events[0].pid == 1234
+    assert events[0].args["path"] == "/tmp/x"
+    assert events[0].timestamp == 0.0
+    assert events[1].timestamp > events[0].timestamp
+
+
 def test_strace_clock_timestamp_and_bracket_pid() -> None:
     events = parse_strace(['[pid   77] 23:45:12.500000 write(1, "hi\\n", 3) = 3'])
     assert len(events) == 1
