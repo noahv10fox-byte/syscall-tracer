@@ -35,7 +35,6 @@ INVALID_RULE_DOCS = [
     {"version": 1, "rules": []},
     {"version": 1, "rules": ["not a mapping"]},
     doc(name=""),
-    doc(severity="critical"),
     doc(match={"syscall": "openat"}, sequence=[{"syscall": "openat"}]),
     {"version": 1, "rules": [{key: value for key, value in BASE.items() if key != "match"}]},
     doc(sequence=[{"syscall": "openat"}]),

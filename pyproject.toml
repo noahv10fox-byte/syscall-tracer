@@ -7,7 +7,7 @@ name = "syscall-tracer"
 version = "0.2.1"
 description = "Defensive analyzer for Linux syscall traces (strace -f -tt -y and auditd logs)."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "noahv10fox-byte" }]
 keywords = ["security", "strace", "auditd", "malware", "dfir", "linux"]
@@ -18,9 +18,9 @@ classifiers = [
   "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Security",
 ]
 dependencies = ["PyYAML>=6.0"]
@@ -45,7 +45,7 @@ where = ["src"]
 syscall_tracer = ["py.typed", "rules/*.yaml"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 src = ["src", "tests"]
 
@@ -54,7 +54,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "W"]
 ignore = ["SIM108"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 mypy_path = "src"
 explicit_package_bases = true
 strict = true

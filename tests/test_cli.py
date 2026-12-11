@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from syscall_tracer.cli import main
+from syscall_tracer.cli import build_parser, main
 from syscall_tracer.report import format_time
 from tests.helpers import TRACES
 
@@ -102,6 +102,42 @@ def test_min_severity_high_filters_all_formats(
         assert "ST-001" in out
         assert "ST-006" not in out
         assert "ST-009" not in out
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("1", "low"),
+        ("baja", "low"),
+        ("2", "medium"),
+        ("media", "medium"),
+        ("3", "high"),
+        ("alta", "high"),
+        ("4", "critical"),
+        ("crítica", "critical"),
+        ("critica", "critical"),
+        ("critical", "critical"),
+    ],
+)
+def test_min_severity_accepts_number_and_name(value: str, expected: str) -> None:
+    args = build_parser().parse_args(["analyze", "trace.log", "--min-severity", value])
+    assert args.min_severity == expected
+
+
+def test_bad_min_severity_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["analyze", "trace.log", "--min-severity", "urgente"])
+    assert exc.value.code == 2
+    assert "baja, media, alta" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["4", "critical", "crítica", "critica"])
+def test_critical_threshold_hides_every_bundled_finding(
+    value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--min-severity", value], capsys)
+    assert code == 0
+    assert "Findings: 0" in out
 
 
 def test_min_severity_high_hides_medium_only(capsys: pytest.CaptureFixture[str]) -> None:

@@ -5,11 +5,39 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-SEVERITIES: tuple[str, ...] = ("low", "medium", "high")
+SCHEMA_VERSION = "1.0"
 
-SEVERITY_WEIGHT: dict[str, int] = {"low": 5, "medium": 15, "high": 40}
+SEVERITIES: tuple[str, ...] = ("low", "medium", "high", "critical")
 
-_SEVERITY_RANK: dict[str, int] = {"low": 1, "medium": 2, "high": 3}
+SEVERITY_WEIGHT: dict[str, int] = {
+    "low": 5,
+    "medium": 15,
+    "high": 40,
+    "critical": 60,
+}
+
+_SEVERITY_RANK: dict[str, int] = {
+    "low": 1,
+    "medium": 2,
+    "high": 3,
+    "critical": 4,
+}
+
+SEVERITY_ALIASES: dict[str, str] = {
+    "1": "low",
+    "low": "low",
+    "baja": "low",
+    "2": "medium",
+    "medium": "medium",
+    "media": "medium",
+    "3": "high",
+    "high": "high",
+    "alta": "high",
+    "4": "critical",
+    "critical": "critical",
+    "critica": "critical",
+    "crítica": "critical",
+}
 
 SCORE_HIGH = 70
 SCORE_MEDIUM = 30
@@ -18,6 +46,11 @@ SCORE_MEDIUM = 30
 def severity_rank(severity: str) -> int:
     """Return a sortable rank for a severity name (unknown severities sort last)."""
     return _SEVERITY_RANK.get(severity, 0)
+
+
+def normalize_severity(value: str) -> str | None:
+    """Map a number or a Spanish or English name to a severity name."""
+    return SEVERITY_ALIASES.get(value.strip().lower())
 
 
 def score_severity(score: int) -> str:
@@ -165,7 +198,9 @@ class Analysis:
 
     @property
     def has_high(self) -> bool:
-        return any(finding.severity == "high" for finding in self.findings)
+        return any(
+            severity_rank(finding.severity) >= severity_rank("high") for finding in self.findings
+        )
 
     def to_dict(self) -> dict[str, Any]:
         from syscall_tracer.report import format_time
@@ -173,6 +208,7 @@ class Analysis:
         counts = self.counts()
         return {
             "tool": "syscall-tracer",
+            "schema_version": SCHEMA_VERSION,
             "warnings": list(self.warnings),
             "trace": self.trace,
             "format": self.fmt,
@@ -183,6 +219,7 @@ class Analysis:
                 "threads": self.thread_count,
                 "rules_loaded": self.rules_loaded,
                 "findings": len(self.findings),
+                "critical": counts.get("critical", 0),
                 "high": counts.get("high", 0),
                 "medium": counts.get("medium", 0),
                 "low": counts.get("low", 0),

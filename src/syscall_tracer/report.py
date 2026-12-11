@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from syscall_tracer import __version__
@@ -21,7 +21,7 @@ def format_time(value: float | None, style: str = "iso") -> str:
         minutes = int(value % 3600 // 60)
         seconds = value % 60
         return f"{hours:02d}:{minutes:02d}:{seconds:09.6f}"
-    moment = datetime.fromtimestamp(value, tz=timezone.utc)
+    moment = datetime.fromtimestamp(value, tz=UTC)
     return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
@@ -62,7 +62,8 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
     lines.append(
         "Findings:"
         f" {len(analysis.findings)}"
-        f" (high {counts.get('high', 0)},"
+        f" (critical {counts.get('critical', 0)},"
+        f" high {counts.get('high', 0)},"
         f" medium {counts.get('medium', 0)},"
         f" low {counts.get('low', 0)})"
     )
@@ -74,7 +75,7 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
         lines.append("Findings")
         for finding in analysis.findings:
             lines.append(
-                f"[{finding.severity.upper():<6}] {finding.rule_id} {finding.rule_name}"
+                f"[{finding.severity.upper():<8}] {finding.rule_id} {finding.rule_name}"
                 f" | pid {finding.pid} tid {finding.tid}"
                 f" | {format_time(finding.start)}"
             )
@@ -131,7 +132,8 @@ def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
     )
     lines.append(
         f"**Findings:** {len(analysis.findings)}"
-        f" (high {counts.get('high', 0)},"
+        f" (critical {counts.get('critical', 0)},"
+        f" high {counts.get('high', 0)},"
         f" medium {counts.get('medium', 0)},"
         f" low {counts.get('low', 0)}) | **Max score:** {analysis.max_score}/100"
     )

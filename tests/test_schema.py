@@ -21,4 +21,6 @@ def test_report_matches_schema(trace: str, rules: list[Rule]) -> None:
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     fmt, events = iter_trace(ROOT / "examples" / trace)
     analysis = analyze(events, fmt, f"examples/{trace}", rules)
-    jsonschema.validate(instance=analysis.to_dict(), schema=schema)
+    payload = analysis.to_dict()
+    assert payload["schema_version"] == schema["properties"]["schema_version"]["const"]
+    jsonschema.validate(instance=payload, schema=schema)

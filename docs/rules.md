@@ -34,7 +34,7 @@ unique.
 | `id` | yes | Stable ID, for example `EX-001`. |
 | `name` | yes | Short name shown in the report. |
 | `description` | yes | What the rule detects, in one or two sentences. |
-| `severity` | yes | `low`, `medium` or `high`. |
+| `severity` | yes | `low`, `medium`, `high` or `critical`. |
 | `tags` | no | List of strings, for example `[persistence, execution]`. |
 | `match` | one of | One syscall step. |
 | `sequence` | one of | Two or more steps that must happen in order. |

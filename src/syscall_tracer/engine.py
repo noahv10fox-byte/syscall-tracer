@@ -12,6 +12,7 @@ from syscall_tracer.model import (
     Event,
     Finding,
     ProcessScore,
+    normalize_severity,
     score_severity,
     severity_rank,
 )
@@ -158,7 +159,10 @@ def analyze(
                 del partials[: len(partials) - _MAX_PARTIALS_PER_KEY]
 
     if min_severity is not None:
-        minimum = severity_rank(min_severity)
+        minimum_name = normalize_severity(min_severity)
+        if minimum_name is None:
+            raise ValueError(f"unknown severity: {min_severity}")
+        minimum = severity_rank(minimum_name)
         findings = [finding for finding in findings if severity_rank(finding.severity) >= minimum]
     findings.sort(key=lambda finding: (finding.start, finding.pid, finding.rule_id))
     chains = _build_chains(findings)

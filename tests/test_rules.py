@@ -41,6 +41,16 @@ def test_bundled_rules_are_valid(rules: list) -> None:
     assert any(rule.within > 0 for rule in rules)
 
 
+def test_unknown_severity_is_rejected() -> None:
+    with pytest.raises(RuleError, match="severity must be"):
+        parse_rules(rule_doc(severity="urgente"))
+
+
+def test_critical_severity_is_valid() -> None:
+    rule = parse_rules(rule_doc(severity="critical"))[0]
+    assert rule.severity == "critical"
+
+
 def test_valid_custom_rule_parses() -> None:
     rules = parse_rules(rule_doc())
     assert len(rules) == 1
@@ -133,7 +143,6 @@ def test_bad_documents(doc: dict[str, Any]) -> None:
         {"name": ""},
         {"description": ""},
         {"severity": ""},
-        {"severity": "critical"},
         {"within": -1},
         {"within": "soon"},
         {"tags": "persistence"},

@@ -224,6 +224,44 @@ def test_isolated_finding_does_not_rank_the_process_high() -> None:
     assert analysis.processes[0].pid == 2
 
 
+def test_critical_rule_and_severity_filter() -> None:
+    rules = custom_rules(
+        """
+        version: 1
+        rules:
+          - id: C-1
+            name: critical read
+            description: reads the shadow file
+            severity: critical
+            match:
+              syscall: openat
+              args: {path: {glob: ["/etc/shadow"]}}
+        """
+    )
+    events = [event(0.0, 1, 1, "openat", path="/etc/shadow")]
+    analysis = analyze(events, "strace", "critical", rules, min_severity="crítica")
+    assert [finding.rule_id for finding in analysis.findings] == ["C-1"]
+    assert analysis.findings[0].severity == "critical"
+    assert analysis.has_high
+    assert len(analyze(events, "strace", "critical", rules, min_severity="alta").findings) == 1
+
+
+def test_unknown_severity_filter_raises() -> None:
+    rules = custom_rules(
+        """
+        version: 1
+        rules:
+          - id: C-1
+            name: one
+            description: one rule
+            severity: high
+            match: {syscall: openat}
+        """
+    )
+    with pytest.raises(ValueError, match="unknown severity"):
+        analyze([], "strace", "bad", rules, min_severity="urgente")
+
+
 def test_score_is_capped_at_100() -> None:
     rules = [
         Rule(

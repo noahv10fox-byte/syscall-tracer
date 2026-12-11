@@ -10,7 +10,7 @@ from pathlib import Path
 
 from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
-from syscall_tracer.model import Analysis
+from syscall_tracer.model import Analysis, normalize_severity
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import render_json, render_markdown, render_rule_list, render_text
 from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
@@ -18,6 +18,15 @@ from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
 EXIT_CLEAN = 0
 EXIT_HIGH = 1
 EXIT_ERROR = 2
+
+
+def _severity_arg(value: str) -> str:
+    severity = normalize_severity(value)
+    if severity is None:
+        raise argparse.ArgumentTypeError(
+            "use 1-4 or one of: baja, media, alta, crítica, low, medium, high"
+        )
+    return severity
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -77,9 +86,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze_parser.add_argument(
         "--min-severity",
-        choices=("low", "medium", "high"),
+        type=_severity_arg,
         default="low",
-        help="hide findings below this severity (default: low)",
+        metavar="LEVEL",
+        help=("hide findings below this level: 1-4 or baja, media, alta, crítica (default: low)"),
     )
     return parser
 

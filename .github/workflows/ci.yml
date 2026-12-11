@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04]
-        python: ["3.10", "3.11", "3.12"]
+        python: ["3.11", "3.12", "3.13"]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,11 +36,11 @@ jobs:
       - name: Strict type check for parser and engine
         run: mypy --strict src/syscall_tracer/parser.py src/syscall_tracer/engine.py
       - name: Tests with coverage
-        if: matrix.python != '3.12'
-        run: pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=90
+        if: matrix.python != '3.13'
+        run: pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=93
       - name: Tests with coverage in dev mode
-        if: matrix.python == '3.12'
-        run: python -X dev -m pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=90
+        if: matrix.python == '3.13'
+        run: python -X dev -m pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=93
 
   real-trace:
     name: real strace trace on ubuntu-22.04
