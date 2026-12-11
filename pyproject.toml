@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syscall-tracer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Defensive analyzer for Linux syscall traces (strace -f -tt -y and auditd logs)."
 readme = "README.md"
 requires-python = ">=3.10"

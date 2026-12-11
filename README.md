@@ -69,7 +69,7 @@ writes a cron job, changes permissions, connects to port 4444 and deletes a log)
 
 ```console
 $ syscall-tracer analyze examples/suspicious.trace
-syscall-tracer 0.1.0
+syscall-tracer 0.2.0
 Trace:   examples/suspicious.trace (strace)
 Events:  9 | processes 1 | threads 2 | rules 16 | span 2023-11-14T23:03:20.050000Z -> 2023-11-14T23:03:20.800000Z
 Findings: 9 (high 6, medium 3, low 0)

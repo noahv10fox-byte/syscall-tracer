@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build sdist and wheel
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install build
+        run: python -m pip install build
+      - name: Check tag matches package version
+        run: |
+          python -c "import sys; sys.path.insert(0, 'src'); from syscall_tracer import __version__; tag = '${GITHUB_REF_NAME}'.lstrip('v'); assert __version__ == tag, f'version {__version__} does not match tag {tag}'"
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Attach files to a draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/*
+          generate_release_notes: true
