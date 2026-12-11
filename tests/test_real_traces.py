@@ -56,12 +56,12 @@ def test_real_provoked_trace_finds_patterns(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     program = (
-        "import subprocess\n"
+        "import os\n"
         "try:\n"
         "    open('/etc/shadow').read()\n"
         "except OSError:\n"
         "    pass\n"
-        "subprocess.run(['/bin/sh', '-c', 'true'], check=False)\n"
+        "os.execv('/bin/sh', ['/bin/sh', '-c', 'true'])\n"
     )
     trace = _trace(tmp_path, "provoked", program)
     code = main(["analyze", str(trace), "--format", "json"])
@@ -69,4 +69,8 @@ def test_real_provoked_trace_finds_patterns(
     assert code == 1
     fired = {finding["rule_id"] for finding in payload["findings"]}
     assert "ST-001" in fired, f"credential read not detected: {sorted(fired)}"
-    assert "ST-006" in fired, f"shell exec not detected: {sorted(fired)}"
+    if "ST-006" not in fired:
+        exec_lines = [
+            line for line in trace.read_text(errors="replace").splitlines() if "execve" in line
+        ][:5]
+        pytest.fail(f"shell exec not detected: {sorted(fired)}; execve lines: {exec_lines}")
