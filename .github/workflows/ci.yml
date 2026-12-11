@@ -34,7 +34,11 @@ jobs:
       - name: Type check
         run: mypy src
       - name: Tests with coverage
+        if: matrix.python != '3.12'
         run: pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=85
+      - name: Tests with coverage in dev mode
+        if: matrix.python == '3.12'
+        run: python -X dev -m pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=85
 
   real-trace:
     name: real strace trace on ubuntu-22.04

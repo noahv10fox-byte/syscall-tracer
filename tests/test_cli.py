@@ -255,6 +255,13 @@ def test_max_events_truncates_and_warns(capsys: pytest.CaptureFixture[str]) -> N
     assert "Warning: trace truncated at 2 events" in out
 
 
+def test_max_events_zero_means_no_limit(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = run(["analyze", str(TRACES / "multi.trace"), "--max-events", "0"], capsys)
+    assert code == 1
+    assert "truncated" not in err
+    assert "Events:  9" in out
+
+
 def test_negative_max_events_is_rejected(capsys: pytest.CaptureFixture[str]) -> None:
     code, _, err = run(["analyze", str(TRACES / "clean.trace"), "--max-events", "-1"], capsys)
     assert code == 2

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import textwrap
+import time
 from typing import Any
 
 import pytest
@@ -268,6 +269,41 @@ def test_events_are_consumed_in_input_order() -> None:
     assert analysis.pids == [1, 2]
     assert analysis.start == 5.0
     assert analysis.end == 1.0
+
+
+def test_zero_and_huge_windows_do_not_hang() -> None:
+    rules = custom_rules(
+        """
+        version: 1
+        rules:
+          - id: W-0
+            name: no window
+            description: match only
+            severity: low
+            within: 0
+            match: {syscall: openat}
+          - id: W-1
+            name: huge window
+            description: very wide sequence
+            severity: low
+            within: 1000000000000000000
+            sequence:
+              - syscall: openat
+              - syscall: execve
+        """
+    )
+    events = [
+        event(0.0, 1, 1, "openat", path="/tmp/a"),
+        event(1.0, 1, 1, "execve", path="/bin/true"),
+        event(2.0, 1, 1, "openat", path="/tmp/b"),
+        event(3.0, 1, 1, "execve", path="/bin/false"),
+    ]
+    started = time.perf_counter()
+    analysis = analyze(events, "strace", "windows", rules)
+    elapsed = time.perf_counter() - started
+    assert elapsed < 5.0
+    assert analysis.event_count == 4
+    assert {finding.rule_id for finding in analysis.findings} == {"W-0", "W-1"}
 
 
 def test_partial_match_cap_keeps_latest_events() -> None:
