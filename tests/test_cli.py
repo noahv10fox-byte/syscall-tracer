@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -200,6 +201,32 @@ def test_unknown_architecture_warning_in_json(
     assert code == 0
     assert payload["warnings"]
     assert "deadbeef" in payload["warnings"][0]
+
+
+def test_stdin_input(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    trace = (
+        '9 1700000000.100000 openat(AT_FDCWD, "/etc/hosts", O_RDONLY) = 3</etc/hosts>\n'
+        "9 1700000000.200000 close(3) = 0\n"
+    )
+    monkeypatch.setattr("sys.stdin", io.StringIO(trace))
+    code, out, _ = run(["analyze", "-", "--format", "json"], capsys)
+    payload = json.loads(out)
+    assert code == 0
+    assert payload["trace"] == "<stdin>"
+    assert payload["summary"]["events"] == 2
+
+
+def test_max_events_truncates_and_warns(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = run(["analyze", str(TRACES / "multi.trace"), "--max-events", "2"], capsys)
+    assert code == 2
+    assert "truncated at 2 events" in err
+    assert "Warning: trace truncated at 2 events" in out
+
+
+def test_negative_max_events_is_rejected(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(["analyze", str(TRACES / "clean.trace"), "--max-events", "-1"], capsys)
+    assert code == 2
+    assert "--max-events" in err
 
 
 def test_format_time_variants() -> None:

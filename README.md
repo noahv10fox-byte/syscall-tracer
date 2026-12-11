@@ -41,8 +41,14 @@ Analyze it:
 syscall-tracer analyze trace.log
 syscall-tracer analyze trace.log --format json
 syscall-tracer analyze trace.log --only-rule ST-008
+cat trace.log | syscall-tracer analyze -
 syscall-tracer --list-rules
 ```
+
+The parser reads the trace line by line, so a large file is not loaded into
+memory. `analyze -` reads from stdin. `--max-events N` stops after N events
+(default 2000000, `0` means no limit) and prints a warning; the exit code is
+then 2 because the result is incomplete.
 
 Exit codes:
 
@@ -50,7 +56,7 @@ Exit codes:
 | ---- | ------- |
 | 0 | No findings, or findings below high severity |
 | 1 | At least one high-severity finding |
-| 2 | Trace or rule file cannot be read, or has no parsable syscall events |
+| 2 | Trace or rule file cannot be read, has no parsable syscall events, or was truncated by `--max-events` |
 
 Only high findings set exit code 1 on purpose. Medium and low findings still
 appear in the report and in the process score.
@@ -237,8 +243,9 @@ threads of the same process.
    normalized arguments (`path`, `flags`, `mode`, `port`, `ip`, `argv`, ...).
    `openat` paths are resolved with `AT_FDCWD`, `-y` directory fds and the fd map.
    With `strace -f`, `clone(CLONE_THREAD)` links a new thread id to its process.
-2. Rules run in one pass over time-ordered events. Sequence rules keep partial
+2. Rules run in one pass over the event stream. Sequence rules keep partial
    matches per process and per thread and drop them when they leave `within`.
+   The engine keeps only active partial matches and findings, not the events.
 3. Each finding keeps its evidence lines. A process score is the sum of rule
    weights (high 40, medium 15, low 5) plus 5 per extra distinct rule, capped at
    100. Bands: 70+ high, 30+ medium, above 0 low.
@@ -253,7 +260,10 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 
 ## Known limits
 
-- The engine reads a file; it does not join a live trace.
+- The engine reads a file or stdin; it does not join a live trace.
+- Memory grows with the number of findings and active partial matches, not with
+  the number of lines. The default `--max-events 2000000` caps the work per run;
+  a longer trace is cut with a warning and exit code 2.
 - Heuristics can miss obfuscated behavior and can flag legitimate admin work.
   Treat findings as leads, not proof.
 - auditd decodes syscall numbers only for x86_64 and aarch64. Other
@@ -266,7 +276,9 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
   and the rules work on real output, but they do not replace a trace from a
   compromised machine.
 - auditd support is best-effort: it needs `type=SYSCALL`, and it does not decode
-  every syscall's arguments (only the ones the rules use).
+  every syscall's arguments (only the ones the rules use). auditd records are
+grouped by audit id, so an auditd trace is read into memory as a whole; the
+line-by-line streaming applies to strace input.
 
 ## Development
 
@@ -280,9 +292,11 @@ pytest --cov=syscall_tracer --cov-fail-under=85
 The suite has one trace per rule in `tests/traces/`, a clean trace that must
 produce no findings, a multi-behavior trace, and parser/CLI/rule-validation
 cases. `tests/test_real_traces.py` runs `strace -f -o` on a clean command and on
-a provoked one, and skips only when strace is not installed. CI runs the four
-commands on Python 3.10, 3.11 and 3.12, on Ubuntu 22.04 and Ubuntu 24.04, plus a
-real trace job on Ubuntu 22.04.
+a provoked one, and skips only when strace is not installed.
+`tests/test_large_trace.py` generates a 200,000-line trace and checks that the
+run finishes within a time and memory budget. CI runs the four commands on
+Python 3.10, 3.11 and 3.12, on Ubuntu 22.04 and Ubuntu 24.04, plus a real trace
+job on Ubuntu 22.04.
 
 ## License
 

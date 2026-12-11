@@ -5,7 +5,10 @@ from __future__ import annotations
 import ipaddress
 import posixpath
 import re
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from itertools import chain, islice
+from pathlib import Path
 from typing import Any
 
 from syscall_tracer.model import Event
@@ -330,9 +333,9 @@ def _normalize(
     return values
 
 
-def parse_strace(lines: list[str]) -> list[Event]:
-    """Parse strace lines. Unrecognized lines (signals, exits) are skipped."""
-    events: list[Event] = []
+def iter_strace(lines: Iterable[str]) -> Iterator[Event]:
+    """Yield one Event per strace line. Unparsable lines are skipped."""
+    index = 0
     fds: dict[int, dict[int, str]] = {}
     # strace -f prints the thread id in the pid column. clone(CLONE_THREAD)
     # tells us which process (tgid) that thread belongs to.
@@ -352,7 +355,7 @@ def parse_strace(lines: list[str]) -> list[Event]:
             pid_text = fallback.group("bracket") or fallback.group("pid") or "0"
             # strace without -tt has no time column. Keep line order with a
             # tiny monotonic step so windows still work.
-            timestamp = len(events) * 1e-6
+            timestamp = index * 1e-6
         if not body or body.startswith(("+++", "---", "<...", "strace:")):
             continue
         if "<unfinished" in body:
@@ -380,7 +383,7 @@ def parse_strace(lines: list[str]) -> list[Event]:
         process_fds = fds.setdefault(pid, {})
         values = _normalize(name, args, ret, process_fds)
         event = Event(
-            index=len(events),
+            index=index,
             timestamp=timestamp,
             pid=pid,
             tid=tid,
@@ -388,7 +391,7 @@ def parse_strace(lines: list[str]) -> list[Event]:
             args=values,
             raw=text.strip(),
         )
-        events.append(event)
+        index += 1
 
         result = _FD_RESULT.match(ret)
         if result and name in {"open", "openat", "openat2", "creat", "accept", "socket"}:
@@ -404,7 +407,12 @@ def parse_strace(lines: list[str]) -> list[Event]:
                     owners[child] = pid
                 else:
                     owners[child] = child
-    return events
+        yield event
+
+
+def parse_strace(lines: Iterable[str]) -> list[Event]:
+    """Parse strace lines into a list (tests and in-memory input)."""
+    return list(iter_strace(lines))
 
 
 # --- auditd ---------------------------------------------------------------
@@ -866,3 +874,37 @@ def parse_trace(text: str) -> ParsedTrace:
     if not events:
         raise TraceError("trace contains no parsable syscall events")
     return ParsedTrace(fmt="strace", events=events)
+
+
+def iter_lines_trace(lines: Iterable[str]) -> tuple[str, Iterator[Event]]:
+    """Detect the format from the first lines and stream the events."""
+    iterator = iter(lines)
+    head = list(islice(iterator, 64))
+    if any("msg=audit(" in line for line in head):
+        parsed = parse_trace("".join(head) + "".join(iterator))
+        return parsed.fmt, iter(parsed.events)
+    return "strace", iter_strace(chain(head, iterator))
+
+
+def iter_trace(path: Path) -> tuple[str, Iterator[Event]]:
+    """Open a trace file and stream its events line by line."""
+    handle = path.open("r", encoding="utf-8", errors="replace")
+    try:
+        head = list(islice(handle, 64))
+        if any("msg=audit(" in line for line in head):
+            try:
+                parsed = parse_trace("".join(head) + "".join(handle))
+            finally:
+                handle.close()
+            return parsed.fmt, iter(parsed.events)
+    except Exception:
+        handle.close()
+        raise
+
+    def stream() -> Iterator[Event]:
+        try:
+            yield from iter_strace(chain(head, handle))
+        finally:
+            handle.close()
+
+    return "strace", stream()

@@ -11,7 +11,7 @@ from pathlib import Path
 from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
 from syscall_tracer.model import Analysis
-from syscall_tracer.parser import TraceError, parse_trace
+from syscall_tracer.parser import TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import render_json, render_rule_list, render_text
 from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
 
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         "analyze",
         help="analyze a strace or auditd trace",
     )
-    analyze_parser.add_argument("trace", help="path to the trace file")
+    analyze_parser.add_argument("trace", help="path to the trace file, or - for stdin")
     analyze_parser.add_argument(
         "--format",
         choices=("text", "json"),
@@ -67,6 +67,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="ID",
         help="run only this rule (repeatable)",
+    )
+    analyze_parser.add_argument(
+        "--max-events",
+        type=int,
+        default=2_000_000,
+        metavar="N",
+        help="stop after N events and warn (0 = no limit; default: 2000000)",
     )
     return parser
 
@@ -100,23 +107,50 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
 
-    try:
-        text = Path(args.trace).read_text(encoding="utf-8", errors="replace")
-    except OSError as exc:
-        print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
+    if args.max_events < 0:
+        print("error: --max-events must be zero or a positive number", file=sys.stderr)
         return EXIT_ERROR
 
+    if args.trace == "-":
+        trace_format, events = iter_lines_trace(sys.stdin)
+        trace_name = "<stdin>"
+    else:
+        try:
+            trace_format, events = iter_trace(Path(args.trace))
+        except OSError as exc:
+            print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+        trace_name = str(args.trace)
+
     try:
-        parsed = parse_trace(text)
+        analysis: Analysis = run_analysis(
+            events,
+            trace_format,
+            trace_name,
+            selected,
+            max_events=args.max_events or None,
+        )
     except TraceError as exc:
-        print(f"error: {args.trace}: {exc}", file=sys.stderr)
+        print(f"error: {trace_name}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except OSError as exc:
+        print(f"error: cannot read trace {trace_name}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if analysis.event_count == 0:
+        print(f"error: {trace_name}: trace contains no parsable syscall events", file=sys.stderr)
         return EXIT_ERROR
 
-    analysis: Analysis = run_analysis(parsed.events, parsed.fmt, str(args.trace), selected)
     if fmt == "json":
         print(json.dumps(render_json(analysis), indent=2))
     else:
         print(render_text(analysis, selected))
+    if analysis.truncated:
+        print(
+            f"warning: {trace_name}: trace truncated at {args.max_events} events; "
+            "results are incomplete. Raise --max-events to analyze more.",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
 
 

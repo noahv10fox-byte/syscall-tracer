@@ -223,18 +223,38 @@ def test_empty_trace_analysis() -> None:
     analysis = analyze([], "strace", "empty", [])
     assert analysis.findings == []
     assert analysis.processes == []
+    assert analysis.event_count == 0
     assert analysis.start is None
     assert analysis.max_score == 0
 
 
-def test_events_are_ordered_by_time() -> None:
+def test_max_events_truncates_with_warning() -> None:
+    rules = custom_rules(
+        """
+        version: 1
+        rules:
+          - id: T-1
+            name: one
+            description: one hit
+            severity: low
+            match: {syscall: openat}
+        """
+    )
+    events = [event(float(index), 1, 1, "openat", path="/tmp/x") for index in range(5)]
+    analysis = analyze(events, "strace", "cut", rules, max_events=2)
+    assert analysis.event_count == 2
+    assert analysis.truncated is True
+    assert any("truncated at 2 events" in warning for warning in analysis.warnings)
+
+
+def test_events_are_consumed_in_input_order() -> None:
     rules = custom_rules(
         """
         version: 1
         rules:
           - id: O-1
             name: ordered
-            description: time order
+            description: input order
             severity: low
             match: {syscall: openat}
         """
@@ -244,7 +264,10 @@ def test_events_are_ordered_by_time() -> None:
         event(1.0, 1, 1, "openat", path="/a"),
     ]
     analysis = analyze(events, "strace", "order", rules)
-    assert [finding.pid for finding in analysis.findings] == [1, 2]
+    assert analysis.event_count == 2
+    assert analysis.pids == [1, 2]
+    assert analysis.start == 5.0
+    assert analysis.end == 1.0
 
 
 def test_partial_match_cap_keeps_latest_events() -> None:

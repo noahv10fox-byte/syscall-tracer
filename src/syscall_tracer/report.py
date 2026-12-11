@@ -53,7 +53,7 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
     if analysis.start is not None and analysis.end is not None:
         span = f" | span {format_time(analysis.start)} -> {format_time(analysis.end)}"
     lines.append(
-        f"Events:  {len(analysis.events)}"
+        f"Events:  {analysis.event_count}"
         f" | processes {len(analysis.pids)}"
         f" | threads {analysis.thread_count}"
         f" | rules {len(rules)}"

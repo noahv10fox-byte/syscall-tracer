@@ -115,27 +115,16 @@ class Analysis:
 
     trace: str
     fmt: str
-    events: list[Event]
+    event_count: int
+    pids: list[int]
+    thread_count: int
+    start: float | None
+    end: float | None
     findings: list[Finding]
     processes: list[ProcessScore]
     rules_loaded: int
     warnings: list[str] = field(default_factory=list)
-
-    @property
-    def start(self) -> float | None:
-        return self.events[0].timestamp if self.events else None
-
-    @property
-    def end(self) -> float | None:
-        return self.events[-1].timestamp if self.events else None
-
-    @property
-    def pids(self) -> list[int]:
-        return sorted({event.pid for event in self.events})
-
-    @property
-    def thread_count(self) -> int:
-        return len({(event.pid, event.tid) for event in self.events})
+    truncated: bool = False
 
     def counts(self) -> dict[str, int]:
         counts = {severity: 0 for severity in SEVERITIES}
@@ -161,7 +150,8 @@ class Analysis:
             "trace": self.trace,
             "format": self.fmt,
             "summary": {
-                "events": len(self.events),
+                "events": self.event_count,
+                "truncated": self.truncated,
                 "processes": len(self.pids),
                 "threads": self.thread_count,
                 "rules_loaded": self.rules_loaded,
