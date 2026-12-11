@@ -116,6 +116,68 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
     return "\n".join(lines)
 
 
+def _markdown_cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\n", " ").strip()
+
+
+def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
+    """Compact Markdown report for a ticket or an incident document."""
+    counts = analysis.counts()
+    lines: list[str] = [f"# syscall-tracer {__version__}", ""]
+    lines.append(f"**Trace:** `{analysis.trace}` ({analysis.fmt})  ")
+    lines.append(
+        f"**Events:** {analysis.event_count} | **Processes:** {len(analysis.pids)}"
+        f" | **Threads:** {analysis.thread_count} | **Rules:** {len(rules)}  "
+    )
+    lines.append(
+        f"**Findings:** {len(analysis.findings)}"
+        f" (high {counts.get('high', 0)},"
+        f" medium {counts.get('medium', 0)},"
+        f" low {counts.get('low', 0)}) | **Max score:** {analysis.max_score}/100"
+    )
+    lines.extend(["", "## Findings"])
+    if analysis.findings:
+        for process in analysis.processes:
+            process_findings = [
+                finding for finding in analysis.findings if finding.pid == process.pid
+            ]
+            if not process_findings:
+                continue
+            lines.extend(
+                [
+                    "",
+                    f"### pid {process.pid} — score {process.score}/100 ({process.severity})",
+                    "",
+                    "| Severity | Rule | Time | Evidence |",
+                    "| --- | --- | --- | --- |",
+                ]
+            )
+            for finding in process_findings:
+                evidence = "<br>".join(_markdown_cell(event.raw) for event in finding.evidence)
+                lines.append(
+                    f"| {finding.severity.upper()}"
+                    f" | {finding.rule_id} {_markdown_cell(finding.rule_name)}"
+                    f" | {format_time(finding.start)}"
+                    f" | {evidence} |"
+                )
+    else:
+        lines.extend(["", "No findings."])
+    lines.extend(["", "## Chains"])
+    if analysis.chains:
+        for chain in analysis.chains:
+            lines.extend(
+                [
+                    "",
+                    f"### pid {chain.pid} — {chain.findings} findings",
+                    "",
+                    " -> ".join(name for _, name in chain.steps),
+                ]
+            )
+    else:
+        lines.extend(["", "No chains."])
+    return "\n".join(lines)
+
+
 def render_json(analysis: Analysis) -> dict[str, Any]:
     """JSON-ready report."""
     return analysis.to_dict()

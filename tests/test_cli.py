@@ -55,6 +55,69 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
     assert "start_seconds" in payload["findings"][0]
 
 
+def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
+    assert code == 1
+    assert out.startswith("# syscall-tracer 0.2.1")
+    assert "## Findings" in out
+    assert "| Severity | Rule | Time | Evidence |" in out
+    assert "ST-001" in out
+    assert "## Chains" in out
+    assert "Sensitive credential read" in out
+
+
+def test_markdown_clean_has_short_empty_sections(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "clean.trace"), "--format", "markdown"], capsys)
+    assert code == 0
+    assert "No findings." in out
+    assert "No chains." in out
+
+
+@pytest.mark.parametrize("fmt", ["text", "json", "markdown"])
+def test_min_severity_high_filters_all_formats(
+    fmt: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out, _ = run(
+        [
+            "analyze",
+            str(TRACES / "multi.trace"),
+            "--format",
+            fmt,
+            "--min-severity",
+            "high",
+        ],
+        capsys,
+    )
+    assert code == 1
+    if fmt == "json":
+        payload = json.loads(out)
+        assert all(finding["severity"] == "high" for finding in payload["findings"])
+        assert payload["summary"]["medium"] == 0
+        assert all(
+            step["rule_id"] not in {"ST-006", "ST-009"}
+            for chain in payload["chains"]
+            for step in chain["steps"]
+        )
+    else:
+        assert "ST-001" in out
+        assert "ST-006" not in out
+        assert "ST-009" not in out
+
+
+def test_min_severity_high_hides_medium_only(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(
+        [
+            "analyze",
+            str(TRACES / "rule_ST-009.trace"),
+            "--min-severity",
+            "high",
+        ],
+        capsys,
+    )
+    assert code == 0
+    assert "Findings: 0" in out
+
+
 def test_json_before_subcommand(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--format", "json", "analyze", str(TRACES / "clean.trace")], capsys)
     assert code == 0

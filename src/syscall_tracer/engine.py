@@ -13,6 +13,7 @@ from syscall_tracer.model import (
     Finding,
     ProcessScore,
     score_severity,
+    severity_rank,
 )
 from syscall_tracer.rules import Rule, matches_step
 
@@ -65,6 +66,7 @@ def analyze(
     trace_name: str,
     rules: list[Rule],
     max_events: int | None = None,
+    min_severity: str | None = None,
 ) -> Analysis:
     """Run every rule over a stream of events and aggregate results per process.
 
@@ -155,6 +157,9 @@ def analyze(
             if len(partials) > _MAX_PARTIALS_PER_KEY:
                 del partials[: len(partials) - _MAX_PARTIALS_PER_KEY]
 
+    if min_severity is not None:
+        minimum = severity_rank(min_severity)
+        findings = [finding for finding in findings if severity_rank(finding.severity) >= minimum]
     findings.sort(key=lambda finding: (finding.start, finding.pid, finding.rule_id))
     chains = _build_chains(findings)
     findings_by_pid: dict[int, list[Finding]] = {pid: [] for pid in tids_by_pid}

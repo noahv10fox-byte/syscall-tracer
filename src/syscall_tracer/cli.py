@@ -12,7 +12,7 @@ from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
 from syscall_tracer.model import Analysis
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
-from syscall_tracer.report import render_json, render_rule_list, render_text
+from syscall_tracer.report import render_json, render_markdown, render_rule_list, render_text
 from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
 
 EXIT_CLEAN = 0
@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "markdown"),
         default=None,
         help="output format (default: text)",
     )
@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_parser.add_argument("trace", help="path to the trace file, or - for stdin")
     analyze_parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "markdown"),
         default=argparse.SUPPRESS,
         help="output format (default: text)",
     )
@@ -74,6 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=2_000_000,
         metavar="N",
         help="stop after N events and warn (0 = no limit; default: 2000000)",
+    )
+    analyze_parser.add_argument(
+        "--min-severity",
+        choices=("low", "medium", "high"),
+        default="low",
+        help="hide findings below this severity (default: low)",
     )
     return parser
 
@@ -132,6 +138,7 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
             trace_name,
             selected,
             max_events=args.max_events or None,
+            min_severity=args.min_severity,
         )
     except TraceError as exc:
         print(f"error: {trace_name}: {exc}", file=sys.stderr)
@@ -159,6 +166,8 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
 
     if fmt == "json":
         print(json.dumps(render_json(analysis), indent=2))
+    elif fmt == "markdown":
+        print(render_markdown(analysis, selected))
     else:
         print(render_text(analysis, selected))
     if analysis.truncated:

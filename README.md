@@ -44,6 +44,8 @@ Analyze it:
 ```console
 syscall-tracer analyze trace.log
 syscall-tracer analyze trace.log --format json
+syscall-tracer analyze trace.log --format markdown
+syscall-tracer analyze trace.log --min-severity high
 syscall-tracer analyze trace.log --only-rule ST-008
 cat trace.log | syscall-tracer analyze -
 syscall-tracer --list-rules
@@ -63,7 +65,11 @@ Exit codes:
 | 2 | Trace or rule file cannot be read, has no parsable syscall events, or was truncated by `--max-events` |
 
 Only high findings set exit code 1 on purpose. Medium and low findings still
-appear in the report and in the process score.
+appear in the report and in the process score. `--min-severity high` hides
+medium and low findings before the scores and chains are built.
+
+`--format markdown` gives a short report for a ticket: the summary, one findings
+table per process and the chain of each process.
 
 ## Example
 
@@ -174,7 +180,8 @@ Process scores
 
 Rules live in
 [`src/syscall_tracer/rules/syscall_rules.yaml`](src/syscall_tracer/rules/syscall_rules.yaml).
-Pass `--rules path.yaml` to use another file. `--list-rules` prints the loaded
+See [`docs/rules.md`](docs/rules.md) for the field reference and a complete
+example. Pass `--rules path.yaml` to use another file. `--list-rules` prints the loaded
 set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 
 | ID | Detects | Typical false positives |
