@@ -120,7 +120,7 @@ def test_unknown_rule_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
 def test_list_rules_text(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules"], capsys)
     assert code == 0
-    assert "16 rules" in out
+    assert "18 rules" in out
     assert "ST-016" in out
 
 
@@ -128,10 +128,42 @@ def test_list_rules_json(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules", "--format", "json"], capsys)
     assert code == 0
     payload = json.loads(out)
-    assert len(payload["rules"]) == 16
+    assert len(payload["rules"]) == 18
     rule = payload["rules"][0]
     assert rule["steps"]
     assert rule["severity"] in {"low", "medium", "high"}
+
+
+def test_messy_trace_warns_and_does_not_crash(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "messy.trace"
+    path.write_text(
+        "\n".join(
+            [
+                "strace: Process 4242 attached",
+                "garbage line before events",
+                '4242  openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = 3</etc/shadow>',
+                '4242  read(3</etc/shadow>, "root:*", 6) = 6',
+                '4242  execve("/bin/sh", ["/bin/sh", "-c", "true"], 0x7ffd) <unfinished ...>',
+                "4242  <... execve resumed>) = 0",
+                '4242  openat(AT_FDCWD, "/tmp/x"',
+                "this is garbage",
+                "4242  --- SIGCHLD {si_signo=SIGCHLD} ---",
+                "4242  +++ exited with 0 +++",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    code, out, _ = run(["analyze", str(path), "--format", "json"], capsys)
+    payload = json.loads(out)
+    assert code in (0, 1)
+    assert payload["summary"]["events"] == 2
+    warnings = " ".join(payload["warnings"])
+    assert "not understood" in warnings
+    assert "unfinished" in warnings
+    assert "resumed" in warnings
 
 
 def test_list_rules_with_after_subcommand_rules_path(

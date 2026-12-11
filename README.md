@@ -178,24 +178,26 @@ Rules live in
 Pass `--rules path.yaml` to use another file. `--list-rules` prints the loaded
 set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 
-| ID | Severity | Detects | Main syscalls / window |
-| --- | --- | --- | --- |
-| ST-001 | high | Read of `/etc/shadow`, SSH/AWS/Docker/Kube credentials, `authorized_keys` | `open`, `openat`, read flags |
-| ST-002 | high | Write, create or truncate any file under `/etc` (ld.so.preload, profile.d, systemd units) | `open`, `openat`, `creat` |
-| ST-003 | high | Rename, link or symlink a file into `/etc` | `rename*`, `link*`, `symlink*` |
-| ST-004 | high | Cron table, cron drop-in or at job opened for writing | `open`, `openat`, `creat` |
-| ST-005 | medium | `crontab` utility executed | `execve` |
-| ST-006 | medium | Shell spawned with `-c` | `execve`, `execveat` |
-| ST-007 | medium | TCP connect to a port outside 22/53/80/123/443, not loopback | `connect` |
-| ST-008 | high | TCP connect to 1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337 | `connect` |
-| ST-009 | medium | SUID or SGID bit set | `chmod`, `fchmod`, `fchmodat` |
-| ST-010 | high | File written under `/tmp`, `/dev/shm` or `/var/tmp`, then executed (30 s) | `openat` -> `execve` |
-| ST-011 | high | `ptrace` attach, seize or write requests | `ptrace` |
-| ST-012 | high | `/proc/<pid>/mem` opened for writing | `open`, `openat` |
-| ST-013 | high | Log file or shell history unlinked/truncated | `unlink`, `unlinkat`, `truncate` |
-| ST-014 | high | `systemctl`/`update-rc.d`/`chkconfig`/`service` enable or start | `execve` |
-| ST-015 | high | `/proc/self/exe` read, own binary opened, copy written (20 s) | `readlink` -> `openat` -> `openat` |
-| ST-016 | high | `authorized_keys` opened for writing | `open`, `openat` |
+| ID | Detects | Typical false positives |
+| --- | --- | --- |
+| ST-001 | Read of `/etc/shadow`, SSH/AWS/Docker/Kube credentials or `authorized_keys` | Backup tools and admin sessions that read `/etc/shadow`; apps that read their own token |
+| ST-002 | Write, create or truncate a file under `/etc` | Package managers, editors and config management that write `/etc` |
+| ST-003 | Rename, link or symlink a file into `/etc` | Package upgrades and config tools that replace files |
+| ST-004 | Cron table, cron drop-in or at job opened for writing | Installers and admin scripts that add jobs |
+| ST-005 | `crontab` utility executed | Admin scripts and cron setup |
+| ST-006 | Shell spawned with `-c` | Wrappers and build scripts that call `sh -c` |
+| ST-007 | TCP connect to a port outside 22/53/80/123/443, not loopback | Services on custom ports; test labs |
+| ST-008 | TCP connect to a known C2 port (1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337) | Services and tests that use these ports |
+| ST-009 | SUID or SGID bit set | Package installs and admin `chmod u+s` |
+| ST-010 | File written under `/tmp`, `/dev/shm` or `/var/tmp`, then executed (30 s) | Build scripts and installers that stage in `/tmp` |
+| ST-011 | `ptrace` attach, seize or write requests | Debuggers, profilers and container runtimes |
+| ST-012 | `/proc/<pid>/mem` opened for writing | Debuggers and process inspection tools |
+| ST-013 | Log file or shell history unlinked/truncated | Log rotation and cleanup scripts |
+| ST-014 | `systemctl`/`update-rc.d`/`chkconfig`/`service` enable or start | Service install scripts |
+| ST-015 | `/proc/self/exe` read, own binary opened, copy written (20 s) | Self-updating applications |
+| ST-016 | `authorized_keys` opened for writing | Config management that adds deploy keys |
+| ST-017 | systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd` | Package post-install scripts that write unit files |
+| ST-018 | `execve`/`execveat` with `LD_PRELOAD=` in the environment | Profilers, GPU shims and wrappers that use `LD_PRELOAD` |
 
 ### Rule format
 

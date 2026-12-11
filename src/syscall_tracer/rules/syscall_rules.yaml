@@ -260,6 +260,40 @@ rules:
           flags:
             has_all: [O_CREAT]
 
+  - id: ST-017
+    name: systemd unit file written
+    description: >-
+      Process opens a systemd unit or drop-in for writing. A new or changed unit
+      can start a payload at boot or when the service is reloaded.
+    severity: high
+    tags: [persistence]
+    match:
+      syscall: [open, openat, openat2, creat]
+      args:
+        path:
+          glob:
+            - "/etc/systemd/system/*"
+            - "/etc/systemd/user/*"
+            - "/lib/systemd/system/*"
+            - "/usr/lib/systemd/system/*"
+            - "/run/systemd/system/*"
+        flags:
+          has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
+
+  - id: ST-018
+    name: LD_PRELOAD in the environment
+    description: >-
+      Process executes a program with LD_PRELOAD set. The dynamic loader reads
+      the named shared object into the new process, a common way to inject or
+      hide code.
+    severity: high
+    tags: [defense-evasion, execution]
+    match:
+      syscall: [execve, execveat]
+      args:
+        env:
+          contains: ["LD_PRELOAD="]
+
   - id: ST-016
     name: SSH authorized_keys write
     description: >-

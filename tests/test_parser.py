@@ -67,6 +67,15 @@ def test_strace_fd_map_cleared_by_close() -> None:
     assert events[2].args["path"] == "file"
 
 
+def test_strace_execve_environment() -> None:
+    lines = [
+        '5 1700000000.100000 execve("/usr/bin/curl", ["curl"], '
+        '["PATH=/usr/bin", "LD_PRELOAD=/tmp/hide.so"]) = 0',
+    ]
+    events = parse_strace(lines)
+    assert events[0].args["env"] == ["PATH=/usr/bin", "LD_PRELOAD=/tmp/hide.so"]
+
+
 def test_strace_skips_noise_and_unfinished_calls() -> None:
     lines = [
         "111  1700000000.100000 +++ exited with 0 +++",

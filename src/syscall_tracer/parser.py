@@ -26,6 +26,15 @@ class ParsedTrace:
     events: list[Event]
 
 
+@dataclass
+class ParseStats:
+    """Counts of skipped strace lines, reported as warnings."""
+
+    unknown_lines: int = 0
+    unfinished_lines: int = 0
+    resumed_lines: int = 0
+
+
 _STRACE_LINE = re.compile(
     r"^(?:\[pid\s+(?P<bracket>\d+)\]\s*)?"
     r"(?:(?P<pid>\d+)\s+)?"
@@ -296,8 +305,12 @@ def _normalize(
 
     if syscall == "execve" and len(args) > 1:
         values["argv"] = _parse_argv(args[1])
+        if len(args) > 2:
+            values["env"] = _parse_argv(args[2])
     elif syscall == "execveat" and len(args) > 2:
         values["argv"] = _parse_argv(args[2])
+        if len(args) > 3:
+            values["env"] = _parse_argv(args[3])
 
     if syscall == "connect" and len(args) > 1:
         values.update(_parse_sockaddr(args[1]))
@@ -333,8 +346,21 @@ def _normalize(
     return values
 
 
-def iter_strace(lines: Iterable[str]) -> Iterator[Event]:
-    """Yield one Event per strace line. Unparsable lines are skipped."""
+def _note_skipped(text: str, stats: ParseStats) -> None:
+    stripped = text.strip()
+    if not stripped or stripped.startswith(("+++", "---", "strace:")):
+        return
+    if stripped.startswith("<...") or " resumed>" in stripped:
+        stats.resumed_lines += 1
+    elif "<unfinished" in stripped:
+        stats.unfinished_lines += 1
+    else:
+        stats.unknown_lines += 1
+
+
+def iter_strace(lines: Iterable[str], stats: ParseStats | None = None) -> Iterator[Event]:
+    """Yield one Event per strace line. Unparsable lines are skipped and counted."""
+    stats = stats if stats is not None else ParseStats()
     index = 0
     fds: dict[int, dict[int, str]] = {}
     # strace -f prints the thread id in the pid column. clone(CLONE_THREAD)
@@ -350,24 +376,34 @@ def iter_strace(lines: Iterable[str]) -> Iterator[Event]:
         else:
             fallback = _STRACE_LINE_NO_TS.match(text)
             if not fallback:
+                _note_skipped(text, stats)
                 continue
             body = fallback.group("body").strip()
             pid_text = fallback.group("bracket") or fallback.group("pid") or "0"
             # strace without -tt has no time column. Keep line order with a
             # tiny monotonic step so windows still work.
             timestamp = index * 1e-6
-        if not body or body.startswith(("+++", "---", "<...", "strace:")):
+        if not body:
+            continue
+        if body.startswith("<..."):
+            stats.resumed_lines += 1
+            continue
+        if body.startswith(("+++", "---", "strace:")):
             continue
         if "<unfinished" in body:
+            stats.unfinished_lines += 1
             continue
         open_index = body.find("(")
         if open_index <= 0:
+            stats.unknown_lines += 1
             continue
         name = body[:open_index].strip()
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            stats.unknown_lines += 1
             continue
         close_index = _find_close(body, open_index)
         if close_index < 0:
+            stats.unknown_lines += 1
             continue
         args_text = body[open_index + 1 : close_index]
         tail = body[close_index + 1 :].strip()
@@ -375,6 +411,10 @@ def iter_strace(lines: Iterable[str]) -> Iterator[Event]:
         if "=" in tail:
             ret = tail.split("=", 1)[1].strip()
         elif "<unfinished" in tail:
+            stats.unfinished_lines += 1
+            continue
+        else:
+            stats.unknown_lines += 1
             continue
 
         tid = int(pid_text)
@@ -876,17 +916,19 @@ def parse_trace(text: str) -> ParsedTrace:
     return ParsedTrace(fmt="strace", events=events)
 
 
-def iter_lines_trace(lines: Iterable[str]) -> tuple[str, Iterator[Event]]:
+def iter_lines_trace(
+    lines: Iterable[str], stats: ParseStats | None = None
+) -> tuple[str, Iterator[Event]]:
     """Detect the format from the first lines and stream the events."""
     iterator = iter(lines)
     head = list(islice(iterator, 64))
     if any("msg=audit(" in line for line in head):
         parsed = parse_trace("".join(head) + "".join(iterator))
         return parsed.fmt, iter(parsed.events)
-    return "strace", iter_strace(chain(head, iterator))
+    return "strace", iter_strace(chain(head, iterator), stats)
 
 
-def iter_trace(path: Path) -> tuple[str, Iterator[Event]]:
+def iter_trace(path: Path, stats: ParseStats | None = None) -> tuple[str, Iterator[Event]]:
     """Open a trace file and stream its events line by line."""
     handle = path.open("r", encoding="utf-8", errors="replace")
     try:
@@ -903,7 +945,7 @@ def iter_trace(path: Path) -> tuple[str, Iterator[Event]]:
 
     def stream() -> Iterator[Event]:
         try:
-            yield from iter_strace(chain(head, handle))
+            yield from iter_strace(chain(head, handle), stats)
         finally:
             handle.close()
 

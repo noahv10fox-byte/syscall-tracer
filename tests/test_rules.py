@@ -30,7 +30,7 @@ def rule_doc(**overrides: Any) -> dict[str, Any]:
 
 
 def test_bundled_rules_are_valid(rules: list) -> None:
-    assert len(rules) == 16
+    assert len(rules) == 18
     assert len({rule.id for rule in rules}) == len(rules)
     for rule in rules:
         assert rule.severity in {"low", "medium", "high"}

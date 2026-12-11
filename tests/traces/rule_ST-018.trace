@@ -1,0 +1,1 @@
+501 1700000000.100000 execve("/usr/bin/curl", ["curl", "https://example.com"], ["PATH=/usr/bin", "LD_PRELOAD=/tmp/hide.so"]) = 0

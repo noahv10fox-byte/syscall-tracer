@@ -11,7 +11,7 @@ from pathlib import Path
 from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
 from syscall_tracer.model import Analysis
-from syscall_tracer.parser import TraceError, iter_lines_trace, iter_trace
+from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import render_json, render_rule_list, render_text
 from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
 
@@ -111,12 +111,13 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
         print("error: --max-events must be zero or a positive number", file=sys.stderr)
         return EXIT_ERROR
 
+    stats = ParseStats()
     if args.trace == "-":
-        trace_format, events = iter_lines_trace(sys.stdin)
+        trace_format, events = iter_lines_trace(sys.stdin, stats)
         trace_name = "<stdin>"
     else:
         try:
-            trace_format, events = iter_trace(Path(args.trace))
+            trace_format, events = iter_trace(Path(args.trace), stats)
         except OSError as exc:
             print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
             return EXIT_ERROR
@@ -139,6 +140,20 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
     if analysis.event_count == 0:
         print(f"error: {trace_name}: trace contains no parsable syscall events", file=sys.stderr)
         return EXIT_ERROR
+    if stats.unknown_lines:
+        analysis.warnings.append(
+            f"{stats.unknown_lines} trace line(s) were not understood and were skipped"
+        )
+    if stats.unfinished_lines:
+        analysis.warnings.append(
+            f"{stats.unfinished_lines} unfinished syscall line(s) were dropped; "
+            "sequence evidence may be incomplete"
+        )
+    if stats.resumed_lines:
+        analysis.warnings.append(
+            f"{stats.resumed_lines} resumed syscall line(s) were dropped; "
+            "sequence evidence may be incomplete"
+        )
 
     if fmt == "json":
         print(json.dumps(render_json(analysis), indent=2))
