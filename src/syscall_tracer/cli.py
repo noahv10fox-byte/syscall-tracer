@@ -112,16 +112,18 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
         return EXIT_ERROR
 
     stats = ParseStats()
-    if args.trace == "-":
-        trace_format, events = iter_lines_trace(sys.stdin, stats)
-        trace_name = "<stdin>"
-    else:
-        try:
+    trace_name = "<stdin>" if args.trace == "-" else str(args.trace)
+    try:
+        if args.trace == "-":
+            trace_format, events = iter_lines_trace(sys.stdin, stats)
+        else:
             trace_format, events = iter_trace(Path(args.trace), stats)
-        except OSError as exc:
-            print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
-            return EXIT_ERROR
-        trace_name = str(args.trace)
+    except TraceError as exc:
+        print(f"error: {trace_name}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except OSError as exc:
+        print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
+        return EXIT_ERROR
 
     try:
         analysis: Analysis = run_analysis(

@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/noahv10fox-byte/syscall-tracer/schema/report.schema.json",
+  "title": "syscall-tracer report",
+  "description": "JSON report produced by syscall-tracer analyze --format json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tool", "warnings", "trace", "format", "summary", "findings", "chains", "processes"],
+  "properties": {
+    "tool": {"const": "syscall-tracer"},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "trace": {"type": "string"},
+    "format": {"enum": ["strace", "auditd"]},
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "events",
+        "truncated",
+        "processes",
+        "threads",
+        "rules_loaded",
+        "findings",
+        "high",
+        "medium",
+        "low",
+        "max_score",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "events": {"type": "integer", "minimum": 0},
+        "truncated": {"type": "boolean"},
+        "processes": {"type": "integer", "minimum": 0},
+        "threads": {"type": "integer", "minimum": 0},
+        "rules_loaded": {"type": "integer", "minimum": 0},
+        "findings": {"type": "integer", "minimum": 0},
+        "high": {"type": "integer", "minimum": 0},
+        "medium": {"type": "integer", "minimum": 0},
+        "low": {"type": "integer", "minimum": 0},
+        "max_score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "start": {"type": ["string", "null"]},
+        "end": {"type": ["string", "null"]}
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "rule_name",
+          "severity",
+          "pid",
+          "tid",
+          "start",
+          "end",
+          "start_seconds",
+          "end_seconds",
+          "duration_seconds",
+          "score",
+          "evidence",
+          "paths"
+        ],
+        "properties": {
+          "rule_id": {"type": "string"},
+          "rule_name": {"type": "string"},
+          "severity": {"enum": ["low", "medium", "high"]},
+          "pid": {"type": "integer"},
+          "tid": {"type": "integer"},
+          "start": {"type": "string"},
+          "end": {"type": "string"},
+          "start_seconds": {"type": "number"},
+          "end_seconds": {"type": "number"},
+          "duration_seconds": {"type": "number"},
+          "score": {"type": "integer", "minimum": 0},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "paths": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "chains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "start",
+          "end",
+          "start_seconds",
+          "end_seconds",
+          "duration_seconds",
+          "findings",
+          "summary",
+          "steps"
+        ],
+        "properties": {
+          "pid": {"type": "integer"},
+          "start": {"type": "string"},
+          "end": {"type": "string"},
+          "start_seconds": {"type": "number"},
+          "end_seconds": {"type": "number"},
+          "duration_seconds": {"type": "number"},
+          "findings": {"type": "integer", "minimum": 1},
+          "summary": {"type": "string"},
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rule_id", "name"],
+              "properties": {
+                "rule_id": {"type": "string"},
+                "name": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pid", "tids", "score", "severity", "findings", "rules"],
+        "properties": {
+          "pid": {"type": "integer"},
+          "tids": {"type": "array", "items": {"type": "integer"}},
+          "score": {"type": "integer", "minimum": 0, "maximum": 100},
+          "severity": {"enum": ["none", "low", "medium", "high"]},
+          "findings": {"type": "integer", "minimum": 0},
+          "rules": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

@@ -322,7 +322,7 @@ def _normalize(
             values["target_pid"] = int(target)
 
     if syscall in {"kill", "tkill", "tgkill"} and args:
-        target = args[0] if syscall == "kill" else args[1]
+        target = args[1] if syscall == "tgkill" and len(args) > 1 else args[0]
         if target.strip().isdigit():
             values["target_pid"] = int(target.strip())
 

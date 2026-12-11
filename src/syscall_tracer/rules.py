@@ -91,12 +91,6 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
     return parse_rules(data, source=str(rule_path))
 
 
-def _as_list(value: Any, field: str) -> list[Any]:
-    if isinstance(value, list):
-        return value
-    raise RuleError(f"'{field}' must be a list")
-
-
 def _parse_conditions(args: Any) -> tuple[Condition, ...]:
     if args is None:
         return ()

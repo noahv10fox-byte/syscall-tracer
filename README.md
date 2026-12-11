@@ -290,7 +290,7 @@ line-by-line streaming applies to strace input.
 ruff check .
 ruff format --check .
 mypy src
-pytest --cov=syscall_tracer --cov-fail-under=85
+pytest --cov=syscall_tracer --cov-fail-under=90
 ```
 
 The suite has one trace per rule in `tests/traces/`, a clean trace that must
