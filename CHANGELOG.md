@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- `--format markdown`: a short report with a findings table per process and
+  one chain per process.
+- `--min-severity` accepts numbers 1-4 and the names baja, media, alta,
+  crítica, low, medium, high; it filters findings before scores and
+  chains.
+- Fourth severity `critical` (weight 60); the 18 original rules keep low,
+  medium and high.
+- `schema_version` ("1.0") in JSON reports; the JSON schema allows
+  `critical` in findings and summary.
+- docs/rules.md: rule guide with fields, conditions, windows and a complete
+  example checked by a test.
+- CI matrix on Python 3.11, 3.12 and 3.13 for Ubuntu 22.04 and 24.04;
+  CodeQL workflow; dependabot stays.
+- README "Ejemplo real" section with real output, limits and what the rules
+  do not cover.
+- py.typed declared as package data; tests check that the pyproject,
+  package and schema versions agree.
+- AGENTS.md updated with commands, Python 3.11+ and the coverage gate.
+
+### Changed
+
+- Coverage gate raised to 93%; the suite is at 93.73%.
+
 ## [0.2.1] - 2026-12-11
 
 ### Added
@@ -64,6 +91,7 @@
 - Test suite with one trace per rule, a clean trace and a multi-behavior trace.
 - CI on Python 3.10, 3.11 and 3.12 for Ubuntu 22.04 and 24.04.
 
+[0.3.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.3.0
 [0.2.1]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.2.1
 [0.2.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.2.0
 [0.1.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.1.0
