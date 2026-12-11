@@ -13,6 +13,9 @@ from syscall_tracer.engine import analyze as run_analysis
 from syscall_tracer.model import Analysis, normalize_severity
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import (
+    BaselineError,
+    load_baseline,
+    render_baseline_report,
     render_json,
     render_markdown,
     render_rule_list,
@@ -78,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="rule file to use instead of the bundled YAML",
     )
     analyze_parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=None,
+        help="compare with a previous JSON report and only show new findings",
+    )
+    analyze_parser.add_argument(
         "--only-rule",
         action="append",
         default=None,
@@ -128,6 +137,13 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
     except RuleError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
+    baseline = None
+    if getattr(args, "baseline", None) is not None:
+        try:
+            baseline = load_baseline(args.baseline)
+        except BaselineError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
     if args.list_rules:
         return _print_rules(rules, fmt)
     if args.command != "analyze":
@@ -191,7 +207,10 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
             "sequence evidence may be incomplete"
         )
 
-    if fmt == "json":
+    if baseline is not None:
+        payload = render_baseline_report(analysis, baseline)
+        print(json.dumps(payload, indent=2))
+    elif fmt == "json":
         print(json.dumps(render_json(analysis), indent=2))
     elif fmt == "markdown":
         print(render_markdown(analysis, selected))

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0] - 2026-12-11
+
+### Added
+
+- `--baseline <file.json>`: compare with a previous JSON report and only
+  show the findings that are new (matched by rule id and process). The
+  summary gains `baseline_removed` with the number of findings that are
+  gone compared to the baseline.
+- `.github/workflows/scan.yml`: run the tool on `examples/intrusion.trace`,
+  upload the SARIF with `github/codeql-action/upload-sarif` and stay green.
+- SARIF tests for the rare paths: no findings, an unknown severity (falls
+  back to the `warning` level) and an empty trace.
+
+### Changed
+
+- Version bumped to 0.4.0.
+- Coverage gate raised to 94%.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
@@ -98,6 +116,7 @@
 - Test suite with one trace per rule, a clean trace and a multi-behavior trace.
 - CI on Python 3.10, 3.11 and 3.12 for Ubuntu 22.04 and 24.04.
 
+[0.4.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.4.0
 [0.3.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.3.0
 [0.2.1]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.2.1
 [0.2.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.2.0

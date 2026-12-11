@@ -37,10 +37,10 @@ jobs:
         run: mypy --strict src/syscall_tracer/parser.py src/syscall_tracer/engine.py
       - name: Tests with coverage
         if: matrix.python != '3.13'
-        run: pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=93
+        run: pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=94
       - name: Tests with coverage in dev mode
         if: matrix.python == '3.13'
-        run: python -X dev -m pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=93
+        run: python -X dev -m pytest --cov=syscall_tracer --cov-report=term-missing --cov-fail-under=94
 
   real-trace:
     name: real strace trace on ubuntu-22.04

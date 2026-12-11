@@ -42,3 +42,10 @@ def test_rules_command_output_has_id_severity_attack_and_description(
         assert parts[1] in {"low", "medium", "high", "critical"}
         assert parts[2].startswith("TA")
         assert parts[3]
+
+
+def test_rules_command_bad_rules_file_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["rules", "--rules", "missing.yaml"])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "error:" in captured.err

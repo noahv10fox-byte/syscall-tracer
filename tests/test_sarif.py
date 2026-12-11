@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import jsonschema
 import pytest
 
 from syscall_tracer.cli import main
+from syscall_tracer.model import Finding
+from syscall_tracer.report import render_sarif
 from syscall_tracer.rules import load_rules
-from tests.helpers import TRACES
+from tests.helpers import TRACES, analyze_file
 
 ROOT = Path(__file__).resolve().parent.parent
 SARIF_SCHEMA = ROOT / "schema" / "sarif-2.1.0.json"
@@ -47,9 +50,7 @@ def test_sarif_results_carry_valid_rule_ids(capsys: pytest.CaptureFixture[str]) 
     assert code == 1
     payload = json.loads(out)
     run_obj = payload["runs"][0]
-    driver = run_obj["tool"]["driver"]
-    rule_ids = {rule["id"] for rule in driver["rules"]}
-    assert len(rule_ids) == 18
+    rule_ids = {rule["id"] for rule in run_obj["tool"]["driver"]["rules"]}
     severity_by_id = {rule.id: rule.severity for rule in load_rules()}
     results = run_obj["results"]
     assert results
@@ -68,3 +69,51 @@ def test_sarif_clean_trace_has_no_results(capsys: pytest.CaptureFixture[str]) ->
     run_obj = payload["runs"][0]
     assert len(run_obj["tool"]["driver"]["rules"]) == 18
     assert run_obj["results"] == []
+
+
+def test_render_sarif_without_findings() -> None:
+    rules = load_rules()
+    analysis = analyze_file("clean.trace", rules)
+    payload = render_sarif(analysis, rules)
+    run_obj = payload["runs"][0]
+    assert run_obj["results"] == []
+    assert len(run_obj["tool"]["driver"]["rules"]) == 18
+
+
+def test_render_sarif_unknown_severity() -> None:
+    rules = load_rules()
+    analysis = analyze_file("clean.trace", rules)
+    fake = Finding(
+        rule_id="ST-001",
+        rule_name="Fake rule",
+        severity="unknown",
+        pid=1,
+        tid=1,
+        start=0.0,
+        end=1.0,
+        evidence=[],
+        score=0,
+    )
+    analysis = replace(analysis, findings=[fake])
+    payload = render_sarif(analysis, rules)
+    result = payload["runs"][0]["results"][0]
+    assert result["ruleId"] == "ST-001"
+    assert result["level"] == "warning"
+
+
+def test_render_sarif_empty_trace() -> None:
+    rules = load_rules()
+    analysis = analyze_file("clean.trace", rules)
+    empty = replace(
+        analysis,
+        event_count=0,
+        pids=[],
+        thread_count=0,
+        findings=[],
+        processes=[],
+        chains=[],
+    )
+    payload = render_sarif(empty, rules)
+    run_obj = payload["runs"][0]
+    assert run_obj["results"] == []
+    assert len(run_obj["tool"]["driver"]["rules"]) == 18

@@ -84,6 +84,11 @@ level 4 hides every bundled finding.
 `--format markdown` gives a short report for a ticket: the summary, one findings
 table per process and the chain of each process.
 
+`--baseline <file.json>` compares the run with a previous JSON report (from
+`--format json`) and only shows the findings that are new, matched by rule
+id and process. The summary gains `baseline_removed` with the number of
+findings that are gone compared to the baseline.
+
 ## Ejemplo real
 
 Two traces are in [`examples/`](examples/): a normal web server and a full
@@ -92,7 +97,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.3.0
+syscall-tracer 0.4.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 18 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -377,7 +382,7 @@ not read file contents or kernel state. These areas are not covered, by design:
 ruff check .
 ruff format --check .
 mypy src
-pytest --cov=syscall_tracer --cov-fail-under=93
+pytest --cov=syscall_tracer --cov-fail-under=94
 ```
 
 The suite has one trace per rule in `tests/traces/`, a clean trace that must
@@ -388,6 +393,8 @@ a provoked one, and skips only when strace is not installed.
 run finishes within a time and memory budget. CI runs the four commands on
 Python 3.11, 3.12 and 3.13, on Ubuntu 22.04 and Ubuntu 24.04, plus a real trace
 job on Ubuntu 22.04. CodeQL runs on push, pull request and a weekly schedule.
+A `scan` workflow runs the tool on `examples/intrusion.trace`, uploads the
+SARIF with `github/codeql-action/upload-sarif`, and stays green.
 
 ## Topics
 

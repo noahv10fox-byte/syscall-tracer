@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from syscall_tracer import __version__
@@ -263,3 +266,51 @@ def render_sarif(analysis: Analysis, rules: list[Rule]) -> dict[str, Any]:
             }
         ],
     }
+
+
+class BaselineError(ValueError):
+    """Raised when a baseline file is not a JSON report with findings."""
+
+
+def load_baseline(path: Path) -> dict[str, Any]:
+    """Load a baseline JSON report (as produced by ``--format json``)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise BaselineError(f"cannot read baseline {path}: {exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise BaselineError(f"baseline {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+        raise BaselineError(f"baseline {path} must be a JSON report with a 'findings' list")
+    for finding in data["findings"]:
+        if not isinstance(finding, dict) or "rule_id" not in finding or "pid" not in finding:
+            raise BaselineError(f"baseline {path} finding needs 'rule_id' and 'pid'")
+    return data
+
+
+def baseline_finding_keys(payload: dict[str, Any]) -> set[tuple[str, int]]:
+    """Rule id and pid pairs of the findings in a baseline payload."""
+    keys: set[tuple[str, int]] = set()
+    for finding in payload["findings"]:
+        keys.add((str(finding["rule_id"]), int(finding["pid"])))
+    return keys
+
+
+def render_baseline_report(analysis: Analysis, baseline: dict[str, Any]) -> dict[str, Any]:
+    """Report with only the findings that are new against the baseline."""
+    base_keys = baseline_finding_keys(baseline)
+    current_keys = {(finding.rule_id, finding.pid) for finding in analysis.findings}
+    new_findings = [f for f in analysis.findings if (f.rule_id, f.pid) not in base_keys]
+    removed = len(base_keys - current_keys)
+    keep_pids = {finding.pid for finding in new_findings}
+    filtered = replace(
+        analysis,
+        findings=new_findings,
+        processes=[p for p in analysis.processes if p.pid in keep_pids],
+        chains=[c for c in analysis.chains if c.pid in keep_pids],
+    )
+    payload = render_json(filtered)
+    payload["summary"]["baseline_removed"] = removed
+    return payload

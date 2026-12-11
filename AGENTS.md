@@ -15,7 +15,7 @@ ruff check .
 ruff format --check .
 mypy src
 mypy --strict src/syscall_tracer/parser.py src/syscall_tracer/engine.py
-pytest --cov=syscall_tracer --cov-fail-under=93
+pytest --cov=syscall_tracer --cov-fail-under=94
 ```
 
 Tests must assert real behavior. Add a trace under `tests/traces/` when you add
