@@ -122,12 +122,16 @@ Findings
          ports=4444
          7001 1700000105.100000 connect(3, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr("203.0.113.9")}, 16) = 0
 
+Chains
+  pid 7001    findings 11 | 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.100000Z
+    Shell spawned with a command -> Sensitive credential read -> Configuration write under /etc -> systemd unit file written -> SUID or SGID bit set -> SSH authorized_keys write -> Service persistence command -> Log or shell history deletion -> LD_PRELOAD in the environment -> Outbound connection to an unusual port -> Outbound connection to a known C2 port
+
 Process scores
   pid 7001    score 100/100 [high] findings 11 rules ST-001,ST-002,ST-006,ST-007,ST-008,ST-009,ST-013,ST-014,ST-016,ST-017,ST-018
 ```
 
-`--format json` returns the same data as a document with `summary`, `findings`
-and `processes`. This is the real JSON output for the clean trace:
+`--format json` returns the same data as a document with `summary`, `findings`,
+`chains` and `processes`. This is the real JSON output for the clean trace:
 
 ```json
 {
@@ -150,6 +154,7 @@ and `processes`. This is the real JSON output for the clean trace:
     "end": "2023-11-14T22:16:42.200000Z"
   },
   "findings": [],
+  "chains": [],
   "processes": [
     {
       "pid": 8000,
@@ -244,7 +249,10 @@ threads of the same process.
    The engine keeps only active partial matches and findings, not the events.
 3. Each finding keeps its evidence lines. A process score is the sum of rule
    weights (high 40, medium 15, low 5) plus 5 per extra distinct rule, capped at
-   100. Bands: 70+ high, 30+ medium, above 0 low.
+   100. A single isolated finding counts 75%, so one event alone does not make a
+   process look like a full intrusion. Bands: 70+ high, 30+ medium, above 0 low.
+4. Findings of one process become a time-ordered chain. Text output has a
+   `Chains` section and JSON has `chains` with the step list and a summary.
 
 ## auditd input
 

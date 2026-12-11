@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from syscall_tracer.model import (
     SEVERITY_WEIGHT,
     Analysis,
+    Chain,
     Event,
     Finding,
     ProcessScore,
@@ -42,7 +43,12 @@ def _process_score(pid: int, tids: set[int], findings: list[Finding]) -> Process
     distinct_rules = {finding.rule_id for finding in findings}
     weights = sum(SEVERITY_WEIGHT.get(finding.severity, 0) for finding in findings)
     bonus = 5 * max(0, len(distinct_rules) - 1)
-    score = min(100, weights + bonus)
+    if len(findings) == 1:
+        # One event is weak evidence, so an isolated finding cannot rank a
+        # process as high on its own.
+        score = weights * 3 // 4
+    else:
+        score = min(100, weights + bonus)
     return ProcessScore(
         pid=pid,
         tids=sorted(tids),
@@ -150,6 +156,7 @@ def analyze(
                 del partials[: len(partials) - _MAX_PARTIALS_PER_KEY]
 
     findings.sort(key=lambda finding: (finding.start, finding.pid, finding.rule_id))
+    chains = _build_chains(findings)
     findings_by_pid: dict[int, list[Finding]] = {pid: [] for pid in tids_by_pid}
     for finding in findings:
         findings_by_pid.setdefault(finding.pid, []).append(finding)
@@ -181,7 +188,36 @@ def analyze(
         rules_loaded=len(rules),
         warnings=warnings,
         truncated=truncated,
+        chains=chains,
     )
+
+
+def _build_chains(findings: list[Finding]) -> list[Chain]:
+    """Group findings per process and keep each rule once, in time order."""
+    by_pid: dict[int, list[Finding]] = {}
+    for finding in findings:
+        by_pid.setdefault(finding.pid, []).append(finding)
+    chains: list[Chain] = []
+    for pid, process_findings in by_pid.items():
+        ordered = sorted(process_findings, key=lambda item: (item.start, item.end, item.rule_id))
+        steps: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for finding in ordered:
+            if finding.rule_id in seen:
+                continue
+            seen.add(finding.rule_id)
+            steps.append((finding.rule_id, finding.rule_name))
+        chains.append(
+            Chain(
+                pid=pid,
+                start=ordered[0].start,
+                end=ordered[-1].end,
+                findings=len(ordered),
+                steps=steps,
+            )
+        )
+    chains.sort(key=lambda chain: (chain.start, chain.pid))
+    return chains
 
 
 def _emit(

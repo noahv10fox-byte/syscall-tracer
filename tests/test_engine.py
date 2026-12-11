@@ -190,6 +190,40 @@ def test_two_findings_of_one_rule_stack() -> None:
     assert analysis.processes[0].score == 80
 
 
+def test_isolated_finding_does_not_rank_the_process_high() -> None:
+    rules = custom_rules(
+        """
+        version: 1
+        rules:
+          - id: S-1
+            name: one hit
+            description: single hit
+            severity: high
+            match:
+              syscall: openat
+              args: {path: {glob: ["/tmp/one"]}}
+          - id: S-2
+            name: other hit
+            description: other hit
+            severity: high
+            match:
+              syscall: openat
+              args: {path: {glob: ["/tmp/two"]}}
+        """
+    )
+    events = [
+        event(0.0, 1, 1, "openat", path="/tmp/one"),
+        event(1.0, 2, 2, "openat", path="/tmp/two"),
+        event(2.0, 2, 2, "openat", path="/tmp/two"),
+    ]
+    analysis = analyze(events, "strace", "score", rules)
+    single = next(process for process in analysis.processes if process.pid == 1)
+    assert single.findings == 1
+    assert single.score == 30
+    assert single.severity == "medium"
+    assert analysis.processes[0].pid == 2
+
+
 def test_score_is_capped_at_100() -> None:
     rules = [
         Rule(

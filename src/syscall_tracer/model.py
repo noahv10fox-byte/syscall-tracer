@@ -110,6 +110,32 @@ class ProcessScore:
 
 
 @dataclass
+class Chain:
+    """Findings of one process, in time order, as a short narrative."""
+
+    pid: int
+    start: float
+    end: float
+    findings: int
+    steps: list[tuple[str, str]]
+
+    def to_dict(self, time_format: str = "iso") -> dict[str, Any]:
+        from syscall_tracer.report import format_time
+
+        return {
+            "pid": self.pid,
+            "start": format_time(self.start, time_format),
+            "end": format_time(self.end, time_format),
+            "start_seconds": round(self.start, 6),
+            "end_seconds": round(self.end, 6),
+            "duration_seconds": round(self.end - self.start, 6),
+            "findings": self.findings,
+            "summary": " -> ".join(name for _, name in self.steps),
+            "steps": [{"rule_id": rule_id, "name": name} for rule_id, name in self.steps],
+        }
+
+
+@dataclass
 class Analysis:
     """Complete result of analyzing one trace file."""
 
@@ -125,6 +151,7 @@ class Analysis:
     rules_loaded: int
     warnings: list[str] = field(default_factory=list)
     truncated: bool = False
+    chains: list[Chain] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
         counts = {severity: 0 for severity in SEVERITIES}
@@ -164,5 +191,6 @@ class Analysis:
                 "end": format_time(self.end, "iso") if self.end is not None else None,
             },
             "findings": [finding.to_dict() for finding in self.findings],
+            "chains": [chain.to_dict() for chain in self.chains],
             "processes": [process.to_dict() for process in self.processes],
         }

@@ -89,6 +89,18 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
         lines.append("none")
         lines.append("")
 
+    lines.append("Chains")
+    if analysis.chains:
+        for chain in analysis.chains:
+            lines.append(
+                f"  pid {chain.pid:<7} findings {chain.findings}"
+                f" | {format_time(chain.start)} -> {format_time(chain.end)}"
+            )
+            lines.append("    " + " -> ".join(name for _, name in chain.steps))
+    else:
+        lines.append("  none")
+    lines.append("")
+
     lines.append("Process scores")
     if analysis.processes:
         for process in analysis.processes:
