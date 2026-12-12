@@ -16,6 +16,7 @@ from syscall_tracer.report import (
     BaselineError,
     load_baseline,
     render_baseline_report,
+    render_diff,
     render_json,
     render_markdown,
     render_rule_list,
@@ -116,6 +117,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=argparse.SUPPRESS,
         help="rule file to use instead of the bundled YAML",
+    )
+    diff_parser = subparsers.add_parser(
+        "diff",
+        help="compare two JSON reports and list the rules that appear or disappear",
+    )
+    diff_parser.add_argument(
+        "antiguo",
+        help="path to the old JSON report",
+    )
+    diff_parser.add_argument(
+        "nuevo",
+        help="path to the new JSON report",
     )
     return parser
 
@@ -228,6 +241,18 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
     return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
 
 
+def _diff_files(antiguo: str, nuevo: str) -> int:
+    """Run the ``diff`` subcommand: compare two JSON report payloads."""
+    try:
+        old_payload = load_baseline(Path(antiguo))
+        new_payload = load_baseline(Path(nuevo))
+    except BaselineError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print(render_diff(old_payload, new_payload))
+    return EXIT_CLEAN
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns 0 when clean, 1 on high findings, 2 on errors."""
     parser = build_parser()
@@ -240,6 +265,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return EXIT_ERROR
         print(render_rules_list(rules))
         return EXIT_CLEAN
+    if getattr(args, "command", None) == "diff":
+        return _diff_files(args.antiguo, args.nuevo)
     fmt = args.format or "text"
     return _analyze_file(args, fmt)
 

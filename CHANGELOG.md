@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- `--format markdown` now prints one findings table with the rule, severity,
+  process and ATT&CK technique, after the summary.
+- `diff <antiguo.json> <nuevo.json>`: compare two JSON reports and list the
+  rules that appear or disappear.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
@@ -116,6 +125,7 @@
 - Test suite with one trace per rule, a clean trace and a multi-behavior trace.
 - CI on Python 3.10, 3.11 and 3.12 for Ubuntu 22.04 and 24.04.
 
+[0.5.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.5.0
 [0.4.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.4.0
 [0.3.0]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.3.0
 [0.2.1]: https://github.com/noahv10fox-byte/syscall-tracer/releases/tag/v0.2.1

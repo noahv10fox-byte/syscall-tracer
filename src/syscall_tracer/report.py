@@ -120,10 +120,6 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
     return "\n".join(lines)
 
 
-def _markdown_cell(value: str) -> str:
-    return value.replace("|", "\\|").replace("\n", " ").strip()
-
-
 def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
     """Compact Markdown report for a ticket or an incident document."""
     counts = analysis.counts()
@@ -142,29 +138,21 @@ def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
     )
     lines.extend(["", "## Findings"])
     if analysis.findings:
-        for process in analysis.processes:
-            process_findings = [
-                finding for finding in analysis.findings if finding.pid == process.pid
+        rule_by_id = {rule.id: rule for rule in rules}
+        lines.extend(
+            [
+                "",
+                "| Regla | Severidad | Proceso | Técnica ATT&CK |",
+                "| --- | --- | --- | --- |",
             ]
-            if not process_findings:
-                continue
-            lines.extend(
-                [
-                    "",
-                    f"### pid {process.pid} — score {process.score}/100 ({process.severity})",
-                    "",
-                    "| Severity | Rule | Time | Evidence |",
-                    "| --- | --- | --- | --- |",
-                ]
+        )
+        for finding in analysis.findings:
+            rule = rule_by_id.get(finding.rule_id)
+            attack = rule.attack if rule is not None else None
+            lines.append(
+                f"| {finding.rule_id} | {finding.severity.upper()}"
+                f" | pid {finding.pid} | {attack or '-'} |"
             )
-            for finding in process_findings:
-                evidence = "<br>".join(_markdown_cell(event.raw) for event in finding.evidence)
-                lines.append(
-                    f"| {finding.severity.upper()}"
-                    f" | {finding.rule_id} {_markdown_cell(finding.rule_name)}"
-                    f" | {format_time(finding.start)}"
-                    f" | {evidence} |"
-                )
     else:
         lines.extend(["", "No findings."])
     lines.extend(["", "## Chains"])
@@ -296,6 +284,30 @@ def baseline_finding_keys(payload: dict[str, Any]) -> set[tuple[str, int]]:
     for finding in payload["findings"]:
         keys.add((str(finding["rule_id"]), int(finding["pid"])))
     return keys
+
+
+def diff_rule_ids(old: dict[str, Any], new: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """Rule ids that are new in ``new`` and that disappeared from ``old``."""
+    old_ids = {str(finding["rule_id"]) for finding in old["findings"]}
+    new_ids = {str(finding["rule_id"]) for finding in new["findings"]}
+    return new_ids - old_ids, old_ids - new_ids
+
+
+def render_diff(old: dict[str, Any], new: dict[str, Any]) -> str:
+    """Human-readable summary of the rule ids that appear or disappear."""
+    added, removed = diff_rule_ids(old, new)
+    lines = ["diff <antiguo.json> <nuevo.json>", "", "Reglas nuevas:"]
+    if added:
+        lines.extend(f"- {rule_id}" for rule_id in sorted(added))
+    else:
+        lines.append("Ninguna")
+    lines.append("")
+    lines.append("Reglas que desaparecen:")
+    if removed:
+        lines.extend(f"- {rule_id}" for rule_id in sorted(removed))
+    else:
+        lines.append("Ninguna")
+    return "\n".join(lines)
 
 
 def render_baseline_report(analysis: Analysis, baseline: dict[str, Any]) -> dict[str, Any]:

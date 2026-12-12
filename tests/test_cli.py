@@ -58,10 +58,10 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
 def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
     assert code == 1
-    assert out.startswith("# syscall-tracer 0.4.0")
+    assert out.startswith("# syscall-tracer 0.5.0")
     assert "## Findings" in out
-    assert "| Severity | Rule | Time | Evidence |" in out
-    assert "ST-001" in out
+    assert "| Regla | Severidad | Proceso | Técnica ATT&CK |" in out
+    assert "| ST-001 | HIGH | pid 4242 | TA0006 |" in out
     assert "## Chains" in out
     assert "Sensitive credential read" in out
 
