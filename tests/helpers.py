@@ -30,6 +30,10 @@ RULE_TRACES: dict[str, str] = {
     "ST-016": "rule_ST-016.trace",
     "ST-017": "rule_ST-017.trace",
     "ST-018": "rule_ST-018.trace",
+    "ST-019": "rule_ST-019.trace",
+    "ST-020": "rule_ST-020.trace",
+    "ST-021": "rule_ST-021.trace",
+    "ST-022": "rule_ST-022.trace",
 }
 
 

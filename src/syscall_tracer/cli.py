@@ -17,6 +17,7 @@ from syscall_tracer.report import (
     load_baseline,
     render_baseline_report,
     render_diff,
+    render_html,
     render_json,
     render_markdown,
     render_rule_list,
@@ -59,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json", "markdown", "sarif"),
+        choices=("text", "json", "markdown", "sarif", "html"),
         default=None,
         help="output format (default: text)",
     )
@@ -71,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_parser.add_argument("trace", help="path to the trace file, or - for stdin")
     analyze_parser.add_argument(
         "--format",
-        choices=("text", "json", "markdown", "sarif"),
+        choices=("text", "json", "markdown", "sarif", "html"),
         default=argparse.SUPPRESS,
         help="output format (default: text)",
     )
@@ -229,6 +230,8 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
         print(render_markdown(analysis, selected))
     elif fmt == "sarif":
         print(json.dumps(render_sarif(analysis, rules), indent=2))
+    elif fmt == "html":
+        print(render_html(analysis, selected))
     else:
         print(render_text(analysis, selected))
     if analysis.truncated:

@@ -16,3 +16,4 @@ htmlcov/
 *.trace.tmp
 .idea/
 .vscode/
+bench/trace_1m.log

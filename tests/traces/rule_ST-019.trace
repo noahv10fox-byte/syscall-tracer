@@ -1,0 +1,2 @@
+4242 1700000100.000000 init_module("/tmp/foo.ko") = 0
+4242 1700000101.000000 finit_module("/tmp/foo.ko") = 0

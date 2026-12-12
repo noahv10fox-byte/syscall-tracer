@@ -326,3 +326,66 @@ rules:
           glob: ["*/authorized_keys"]
         flags:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_APPEND]
+  - id: ST-019
+    attack: TA0003
+    name: Kernel module load or unload
+    description: >-
+      Process loads or unloads a kernel module with init_module or finit_module,
+      which can drop a payload into the kernel.
+    severity: high
+    tags: [persistence, defense-evasion]
+    match:
+      syscall: [init_module, finit_module]
+
+  - id: ST-020
+    attack: TA0005
+    name: ptrace memory or register injection
+    description: >-
+      Process rewrites another process memory or registers with ptrace
+      PTRACE_POKETEXT or PTRACE_SETREGS against a target process.
+    severity: high
+    tags: [defense-evasion, process-injection]
+    match:
+      syscall: [ptrace]
+      args:
+        request:
+          in: [PTRACE_POKETEXT, PTRACE_SETREGS]
+        target_pid:
+          present: true
+
+  - id: ST-021
+    attack: TA0002
+    name: memfd executed
+    description: >-
+      Process creates a memfd and then executes a file under /proc/self/fd
+      within the window, loading code from an anonymous file.
+    severity: high
+    tags: [execution]
+    within: 30
+    sequence:
+      - syscall: [memfd_create]
+        capture:
+          fd: memfd
+      - syscall: [execveat]
+        args:
+          path:
+            glob: ["/proc/self/fd/*"]
+
+  - id: ST-022
+    attack: TA0005
+    name: Namespace escape via mount over /proc
+    description: >-
+      Process creates a user namespace with unshare(CLONE_NEWUSER) and then
+      mounts over /proc, escaping the container view.
+    severity: high
+    tags: [defense-evasion]
+    within: 30
+    sequence:
+      - syscall: [unshare]
+        args:
+          flags:
+            has_any: [CLONE_NEWUSER]
+      - syscall: [mount]
+        args:
+          path:
+            equals: /proc

@@ -58,7 +58,7 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
 def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
     assert code == 1
-    assert out.startswith("# syscall-tracer 0.5.0")
+    assert out.startswith("# syscall-tracer 0.6.0")
     assert "## Findings" in out
     assert "| Regla | Severidad | Proceso | Técnica ATT&CK |" in out
     assert "| ST-001 | HIGH | pid 4242 | TA0006 |" in out
@@ -219,7 +219,7 @@ def test_unknown_rule_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
 def test_list_rules_text(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules"], capsys)
     assert code == 0
-    assert "18 rules" in out
+    assert "22 rules" in out
     assert "ST-016" in out
 
 
@@ -227,7 +227,7 @@ def test_list_rules_json(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules", "--format", "json"], capsys)
     assert code == 0
     payload = json.loads(out)
-    assert len(payload["rules"]) == 18
+    assert len(payload["rules"]) == 22
     rule = payload["rules"][0]
     assert rule["steps"]
     assert rule["severity"] in {"low", "medium", "high"}
@@ -372,3 +372,56 @@ def test_format_time_variants() -> None:
     assert format_time(1700000000.5).startswith("2023-11-14T22:13:20")
     assert format_time(3661.25).startswith("01:01:01")
     assert format_time(12.5, "seconds") == "12.500000"
+
+
+def test_html_output(capsys: pytest.CaptureFixture[str]) -> None:
+    from syscall_tracer.rules import load_rules
+
+    code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "html"], capsys)
+    assert code == 1
+    assert out.startswith("<!DOCTYPE html>")
+    assert '<html lang="en">' in out
+    assert "</html>" in out
+    assert "<h2>Summary</h2>" in out
+    assert "<h2>Findings</h2>" in out
+    assert "<h2>Rule details</h2>" in out
+    assert "<h2>Findings detail</h2>" in out
+    assert "Findings: 9 (critical 0, high 6, medium 3, low 0)" in out
+    # one row per finding in the findings table
+    assert out.count("<tr><td>") == 9
+    expected_ids = [
+        "ST-001",
+        "ST-002",
+        "ST-004",
+        "ST-009",
+        "ST-007",
+        "ST-008",
+        "ST-013",
+        "ST-006",
+        "ST-012",
+    ]
+    for rule_id in expected_ids:
+        assert f"<tr><td>{rule_id}</td>" in out
+    assert "<tr><td>ST-001</td><td>HIGH</td><td>pid 4242</td><td>TA0006</td></tr>" in out
+    # every bundled rule appears in the rule details
+    for rule in load_rules():
+        assert f"<h3>{rule.id} - {rule.name}</h3>" in out
+
+
+def test_html_clean_trace(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "clean.trace"), "--format", "html"], capsys)
+    assert code == 0
+    assert "No findings." in out
+    assert "<h2>Findings detail</h2>" in out
+
+
+def test_html_trace_with_unknown_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "unknown.trace"
+    path.write_text(
+        '4242 1700000100.000000 openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = 3</etc/shadow>\n'
+        "garbage line\n",
+        encoding="utf-8",
+    )
+    code, out, _ = run(["analyze", str(path), "--format", "html"], capsys)
+    assert code == 1
+    assert "Warning: 1 trace line(s) were not understood and were skipped" in out

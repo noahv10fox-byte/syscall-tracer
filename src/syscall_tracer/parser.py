@@ -343,6 +343,18 @@ def _normalize(
         size = args[2].strip()
         if size.isdigit():
             values["size"] = int(size)
+    if syscall in {"init_module", "finit_module"} and args:
+        values["path"] = _strip_quotes(args[0])
+    if syscall == "unshare" and args:
+        values["flags"] = [flag for flag in re.split(r"[|,]", args[0].strip()) if flag]
+    if syscall == "setns" and args:
+        values["path"] = _strip_quotes(args[0])
+    if syscall == "mount" and len(args) > 1:
+        values["path"] = _strip_quotes(args[1])
+    if syscall == "memfd_create" and args:
+        values["path"] = _strip_quotes(args[0])
+    if syscall == "memfd_create" and ret.strip().isdigit():
+        values["fd"] = ret.strip()
     return values
 
 

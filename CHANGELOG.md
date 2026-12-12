@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0] - 2026-12-12
+
+### Added
+
+- Four new bundled rules: ST-019 kernel-module-load
+  (`init_module`/`finit_module`), ST-020 ptrace-inject
+  (`PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid), ST-021 memfd-exec
+  (`memfd_create` followed by `execveat` on that fd within 30 seconds) and
+  ST-022 namespace-escape (`unshare` with `CLONE_NEWUSER` followed by a
+  `mount` over `/proc` within 30 seconds).
+- `--format html`: a one-page HTML report with the summary, the findings
+  table and the rule details for each finding.
+- Synthetic trace tests for each new rule (positive, negative and
+  boundary cases) and rule ficha entries in `docs/rules.md`.
+- Bench: `bench/run_bench.py` parses and analyzes a synthetic trace with
+  1,000,000 syscalls; results are in `bench/RESULTS.md`.
+
+### Changed
+
+- Version bumped to 0.6.0.
+- Parser support for `init_module`, `finit_module`, `unshare`, `setns`,
+  `mount` and `memfd_create` arguments.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

@@ -7,14 +7,16 @@
 Defensive analysis for Linux syscall traces. Give it an `strace -f -tt -y` log
 (or a simple auditd log) and it tells you which process behaved like malware:
 credential reads, persistence writes, shells, odd outbound connections,
-SUID changes, self-copies, process injection, log deletion and service installs.
+SUID changes, self-copies, process injection, log deletion, service installs,
+kernel module loads, ptrace injection, memfd execution and namespace
+escapes.
 
 It is built for incident responders and sysadmins who already have a trace and
 need a fast, repeatable first pass. It is not an EDR, it does not hook the kernel
 and it does not block anything. It reads a file and reports evidence.
 
 - Python 3.11+, standard library plus PyYAML.
-- 18 declarative YAML rules with argument conditions and time windows.
+- 22 declarative YAML rules with argument conditions and time windows.
 - Sliding-window engine, per-process score, per-thread grouping.
 - Exit code that fits a shell script or CI job.
 - One trace per rule in the test suite, plus clean and multi-behavior traces.
@@ -45,6 +47,7 @@ Analyze it:
 syscall-tracer analyze trace.log
 syscall-tracer analyze trace.log --format json
 syscall-tracer analyze trace.log --format markdown
+syscall-tracer analyze trace.log --format html
 syscall-tracer analyze trace.log --min-severity high
 syscall-tracer analyze trace.log --min-severity 3
 syscall-tracer analyze trace.log --min-severity alta
@@ -98,9 +101,9 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.5.0
+syscall-tracer 0.6.0
 Trace:   examples/intrusion.trace (strace)
-Events:  16 | processes 1 | threads 1 | rules 18 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
+Events:  16 | processes 1 | threads 1 | rules 22 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
 
 Findings
@@ -174,7 +177,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
     "truncated": false,
     "processes": 1,
     "threads": 1,
-    "rules_loaded": 18,
+    "rules_loaded": 22,
     "findings": 0,
     "critical": 0,
     "high": 0,
@@ -205,10 +208,10 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 0.5.0
+# syscall-tracer 0.6.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
-**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 18  
+**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 22  
 **Findings:** 11 (critical 0, high 8, medium 3, low 0) | **Max score:** 100/100
 
 ## Findings
@@ -233,6 +236,19 @@ $ syscall-tracer analyze examples/intrusion.trace --format markdown
 
 Shell spawned with a command -> Sensitive credential read -> Configuration write under /etc -> systemd unit file written -> SUID or SGID bit set -> SSH authorized_keys write -> Service persistence command -> Log or shell history deletion -> LD_PRELOAD in the environment -> Outbound connection to an unusual port -> Outbound connection to a known C2 port
 ```
+
+## HTML output
+
+`--format html` writes a one-page HTML report: the summary, a table of
+findings (rule, severity, process and ATT&CK technique) and the rule details
+for each finding.
+
+```console
+$ syscall-tracer analyze examples/intrusion.trace --format html > intrusion.html
+```
+
+The HTML is a single file with inline CSS and escaped values, so trace
+content is shown, not interpreted.
 
 ## diff
 
@@ -290,6 +306,10 @@ set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 | ST-016 | `authorized_keys` opened for writing | Config management that adds deploy keys |
 | ST-017 | systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd` | Package post-install scripts that write unit files |
 | ST-018 | `execve`/`execveat` with `LD_PRELOAD=` in the environment | Profilers, GPU shims and wrappers that use `LD_PRELOAD` |
+| ST-019 | `init_module`/`finit_module` | Kernel module loaders and initramfs tooling |
+| ST-020 | `ptrace` with `PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid | Debuggers and tools that rewrite another process |
+| ST-021 | `memfd_create` then `execveat` on `/proc/self/fd/<fd>` (30 s) | Apps that exec files from procfs fds |
+| ST-022 | `unshare` with `CLONE_NEWUSER` then `mount` over `/proc` (30 s) | Container tools that mount procfs |
 
 ### Rule list
 
@@ -315,6 +335,10 @@ ST-015  high  TA0005  Process reads the target of /proc/self/exe, opens that sam
 ST-016  high  TA0003  Process opens an authorized_keys file for writing, which installs a persistent SSH key for the compromised account.
 ST-017  high  TA0003  Process opens a systemd unit or drop-in for writing. A new or changed unit can start a payload at boot or when the service is reloaded.
 ST-018  high  TA0005  Process executes a program with LD_PRELOAD set. The dynamic loader reads the named shared object into the new process, a common way to inject or hide code.
+ST-019  high  TA0003  Process loads or unloads a kernel module with init_module or finit_module, which can drop a payload into the kernel.
+ST-020  high  TA0005  Process rewrites another process memory or registers with ptrace PTRACE_POKETEXT or PTRACE_SETREGS against a target process.
+ST-021  high  TA0002  Process creates a memfd and then executes a file under /proc/self/fd within the window, loading code from an anonymous file.
+ST-022  high  TA0005  Process creates a user namespace with unshare(CLONE_NEWUSER) and then mounts over /proc, escaping the container view.
 ```
 
 ### Rule format
@@ -385,7 +409,7 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 ## SARIF
 
 `--format sarif` writes a SARIF 2.1.0 file for the analysis. The file
-declares one rule per each of the 18 rules and gives each finding its
+declares one rule per each of the 22 rules and gives each finding its
 `ruleId`. The severity maps to a SARIF level: critical and high to `error`,
 medium to `warning`, low to `note`. Each result `locations` entry points at
 the trace.
@@ -424,17 +448,17 @@ line-by-line streaming applies to strace input.
 
 ### What the rules do not cover
 
-The 18 rules work on syscall names, paths, ports and execve argv/env. They do
+The 22 rules work on syscall names, paths, ports and execve argv/env. They do
 not read file contents or kernel state. These areas are not covered, by design:
 
 | Area | Why it is not covered |
 | --- | --- |
 | Credential data exfiltration | Rules see the read path, not buffer contents or the later network payload. |
 | Encrypted C2 and DNS tunneling | The engine does not decode protocols or payloads; ports are the only network signal. |
-| Kernel modules and rootkits | A syscall trace starts at the syscall boundary. Hidden kernel state is invisible. |
+| Kernel modules and rootkits | A syscall trace starts at the syscall boundary. Hidden kernel state other than `init_module`/`finit_module` is invisible. |
 | Fileless code in memory (`memfd`, `mmap` with `PROT_EXEC`) | ST-010 needs a path on disk; anonymous memory has no path to match. |
 | Cross-process campaigns | Chains and scores are per process. The engine does not build a parent-child graph. |
-| Container and namespace escapes | The trace has no namespace IDs. Paths are strings from the traced process. |
+| Container and namespace escapes | Other namespace escape routes (for example `setns` with `CLONE_NEWUSER`) remain invisible; only the ST-022 sequence pattern is detected. The trace has no namespace IDs. Paths are strings from the traced process. |
 | Live blocking | The tool reads a file or stdin. It does not hook the kernel. |
 | auditd on other architectures | Only x86_64 and aarch64 tables are bundled. |
 

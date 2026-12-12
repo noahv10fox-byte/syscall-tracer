@@ -147,3 +147,77 @@ syscall-tracer analyze examples/clean.trace --rules my-rules.yaml --list-rules
 ```
 
 `--list-rules` validates the file and prints the loaded rules.
+
+## Bundled rule ficha
+
+The bundled rules in
+[`src/syscall_tracer/rules/syscall_rules.yaml`](../src/syscall_tracer/rules/syscall_rules.yaml)
+each have this summary: what they detect, the ATT&CK technique, the known
+false positives and an example trace.
+
+### ST-019 - Kernel module load or unload (TA0003, high)
+
+What it does: reports `init_module` or `finit_module` calls, a rare syscall
+pair used to load or unload a kernel module.
+
+ATT&CK: TA0003 (Persistence).
+
+False positives known: none for normal system activity; the rule fires on
+any process that calls these syscalls (the boot-process condition is not
+checked in this simplified match).
+
+Example trace:
+
+```console
+4242 1700000100.000000 init_module("/tmp/foo.ko") = 0
+```
+
+### ST-020 - ptrace memory or register injection (TA0005, high)
+
+What it does: reports `ptrace` calls with `PTRACE_POKETEXT` or
+`PTRACE_SETREGS` against a target pid, another process of the same host.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: `PTRACE_ATTACH` or `PTRACE_SEIZE` do not fire this
+rule (ST-011 covers them).
+
+Example trace:
+
+```console
+4242 1700000100.000000 ptrace(PTRACE_POKETEXT, 9876, addr, 1) = 0
+```
+
+### ST-021 - memfd executed (TA0002, high)
+
+What it does: reports a `memfd_create` followed by an `execveat` on a file
+under `/proc/self/fd` within 30 seconds, loading code from an anonymous file.
+
+ATT&CK: TA0002 (Execution).
+
+False positives known: an `execveat` on `/proc/self/fd` without a
+preceding `memfd_create` does not fire.
+
+Example trace:
+
+```console
+4242 1700000100.000000 memfd_create("m", 0) = 5
+4242 1700000100.500000 execveat(AT_FDCWD, "/proc/self/fd/5", ["m"], NULL) = 0
+```
+
+### ST-022 - Namespace escape via mount over /proc (TA0005, high)
+
+What it does: reports `unshare` with `CLONE_NEWUSER` followed by a `mount`
+over `/proc` within 30 seconds, an escape out of a container view.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: a `mount` over `/proc` without
+`unshare(CLONE_NEWUSER)` does not fire.
+
+Example trace:
+
+```console
+4242 1700000100.000000 unshare(CLONE_NEWUSER) = 0
+4242 1700000100.500000 mount(NULL, "/proc", "proc", 0, NULL) = 0
+```

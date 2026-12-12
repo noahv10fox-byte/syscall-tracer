@@ -40,9 +40,9 @@ def test_sarif_declares_one_rule_per_bundled_rule(capsys: pytest.CaptureFixture[
     assert code == 1
     payload = json.loads(out)
     driver = payload["runs"][0]["tool"]["driver"]
-    assert len(driver["rules"]) == 18
+    assert len(driver["rules"]) == 22
     ids = [rule["id"] for rule in driver["rules"]]
-    assert len(set(ids)) == 18
+    assert len(set(ids)) == 22
 
 
 def test_sarif_results_carry_valid_rule_ids(capsys: pytest.CaptureFixture[str]) -> None:
@@ -67,7 +67,7 @@ def test_sarif_clean_trace_has_no_results(capsys: pytest.CaptureFixture[str]) ->
     assert code == 0
     payload = json.loads(out)
     run_obj = payload["runs"][0]
-    assert len(run_obj["tool"]["driver"]["rules"]) == 18
+    assert len(run_obj["tool"]["driver"]["rules"]) == 22
     assert run_obj["results"] == []
 
 
@@ -77,7 +77,7 @@ def test_render_sarif_without_findings() -> None:
     payload = render_sarif(analysis, rules)
     run_obj = payload["runs"][0]
     assert run_obj["results"] == []
-    assert len(run_obj["tool"]["driver"]["rules"]) == 18
+    assert len(run_obj["tool"]["driver"]["rules"]) == 22
 
 
 def test_render_sarif_unknown_severity() -> None:
@@ -116,4 +116,4 @@ def test_render_sarif_empty_trace() -> None:
     payload = render_sarif(empty, rules)
     run_obj = payload["runs"][0]
     assert run_obj["results"] == []
-    assert len(run_obj["tool"]["driver"]["rules"]) == 18
+    assert len(run_obj["tool"]["driver"]["rules"]) == 22

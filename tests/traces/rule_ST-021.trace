@@ -1,0 +1,2 @@
+4242 1700000100.000000 memfd_create("m", 0) = 5
+4242 1700000100.500000 execveat(AT_FDCWD, "/proc/self/fd/5", ["m"], NULL) = 0

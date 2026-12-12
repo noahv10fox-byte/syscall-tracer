@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -169,6 +170,74 @@ def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
     else:
         lines.extend(["", "No chains."])
     return "\n".join(lines)
+
+
+def _esc(value: object) -> str:
+    """HTML-escape a value for the HTML reporter."""
+    return html.escape(str(value), quote=True)
+
+
+def render_html(analysis: Analysis, rules: list[Rule]) -> str:
+    """One-page HTML report: summary, findings table and rule details."""
+    counts = analysis.counts()
+    rule_by_id = {rule.id: rule for rule in rules}
+    parts: list[str] = []
+    parts.append("<!DOCTYPE html>")
+    parts.append('<html lang="en">')
+    parts.append('<head><meta charset="utf-8"><title>syscall-tracer report</title>')
+    parts.append(
+        "<style>body{font-family:sans-serif;margin:2em;} table{border-collapse:collapse;}"
+        "th,td{border:1px solid #ccc;padding:4px 8px;} th{background:#eee;}"
+        "h1,h2,h3{color:#111;}</style>"
+    )
+    parts.append("</head><body>")
+    parts.append(f"<h1>syscall-tracer {__version__}</h1>")
+    parts.append("<h2>Summary</h2>")
+    parts.append(f"<p>Trace: <code>{_esc(analysis.trace)}</code> ({_esc(analysis.fmt)})</p>")
+    parts.append(
+        f"<p>Events: {analysis.event_count} | Processes: {len(analysis.pids)}"
+        f" | Threads: {analysis.thread_count} | Rules: {len(rules)}</p>"
+    )
+    parts.append(
+        f"<p>Findings: {len(analysis.findings)}"
+        f" (critical {counts.get('critical', 0)}, high {counts.get('high', 0)},"
+        f" medium {counts.get('medium', 0)}, low {counts.get('low', 0)})"
+        f" | Max score: {analysis.max_score}/100</p>"
+    )
+    for warning in analysis.warnings:
+        parts.append(f"<p>Warning: {_esc(warning)}</p>")
+    parts.append("<h2>Findings</h2>")
+    parts.append("<table>")
+    parts.append(
+        "<thead><tr><th>Regla</th><th>Severidad</th><th>Proceso</th>"
+        "<th>Técnica ATT&amp;CK</th></tr></thead>"
+    )
+    parts.append("<tbody>")
+    for finding in analysis.findings:
+        rule = rule_by_id.get(finding.rule_id)
+        attack = rule.attack if rule is not None else "-"
+        parts.append(
+            f"<tr><td>{_esc(finding.rule_id)}</td>"
+            f"<td>{_esc(finding.severity.upper())}</td>"
+            f"<td>{_esc(f'pid {finding.pid}')}</td>"
+            f"<td>{_esc(attack)}</td></tr>"
+        )
+    parts.append("</tbody></table>")
+    if not analysis.findings:
+        parts.append("<p>No findings.</p>")
+    parts.append("<h2>Rule details</h2>")
+    for rule in sorted(rules, key=lambda item: item.id):
+        attack = rule.attack if rule.attack is not None else "-"
+        parts.append(f"<h3>{_esc(rule.id)} - {_esc(rule.name)}</h3>")
+        parts.append(f"<p>Severity: {_esc(rule.severity)} | ATT&amp;CK: {_esc(attack)}</p>")
+        parts.append(f"<p>{_esc(rule.description)}</p>")
+    parts.append("<h2>Findings detail</h2>")
+    for finding in analysis.findings:
+        parts.append(f"<h3>{_esc(finding.rule_id)} - {_esc(finding.rule_name)}</h3>")
+        for event in finding.evidence:
+            parts.append(f"<p>{_esc(event.raw)}</p>")
+    parts.append("</body></html>")
+    return "\n".join(parts)
 
 
 def render_json(analysis: Analysis) -> dict[str, Any]:

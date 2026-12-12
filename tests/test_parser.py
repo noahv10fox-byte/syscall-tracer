@@ -285,3 +285,24 @@ def test_strace_groups_clone_threads_into_one_process() -> None:
     events = parse_strace(lines)
     assert (events[1].pid, events[1].tid) == (40, 41)
     assert (events[3].pid, events[3].tid) == (43, 43)
+
+
+def test_new_syscalls_argument_parsing() -> None:
+    lines = [
+        '4242 1700000100.000000 init_module("/tmp/foo.ko") = 0',
+        '4242 1700000101.000000 finit_module("/tmp/foo.ko") = 0',
+        "4242 1700000102.000000 unshare(CLONE_NEWUSER|CLONE_VM) = 0",
+        '4242 1700000103.000000 setns("/proc/self/ns/user") = 0',
+        '4242 1700000104.000000 mount(NULL, "/proc", "proc", 0, NULL) = 0',
+        '4242 1700000105.000000 memfd_create("m", 0) = 5',
+    ]
+    events = parse_strace(lines)
+    assert len(events) == 6
+    by_syscall = {event.syscall: event for event in events}
+    assert by_syscall["init_module"].args["path"] == "/tmp/foo.ko"
+    assert by_syscall["finit_module"].args["path"] == "/tmp/foo.ko"
+    assert by_syscall["unshare"].args["flags"] == ["CLONE_NEWUSER", "CLONE_VM"]
+    assert by_syscall["setns"].args["path"] == "/proc/self/ns/user"
+    assert by_syscall["mount"].args["path"] == "/proc"
+    assert by_syscall["memfd_create"].args["path"] == "m"
+    assert by_syscall["memfd_create"].args["fd"] == "5"

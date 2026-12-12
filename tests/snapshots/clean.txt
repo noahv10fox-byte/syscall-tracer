@@ -1,6 +1,6 @@
-syscall-tracer 0.5.0
+syscall-tracer 0.6.0
 Trace:   examples/clean.trace (strace)
-Events:  10 | processes 1 | threads 1 | rules 18 | span 2023-11-14T22:16:40.100000Z -> 2023-11-14T22:16:42.200000Z
+Events:  10 | processes 1 | threads 1 | rules 22 | span 2023-11-14T22:16:40.100000Z -> 2023-11-14T22:16:42.200000Z
 Findings: 0 (critical 0, high 0, medium 0, low 0)
 
 Findings
