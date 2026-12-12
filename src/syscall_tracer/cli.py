@@ -131,6 +131,17 @@ def build_parser() -> argparse.ArgumentParser:
         "nuevo",
         help="path to the new JSON report",
     )
+    baseline_parser = subparsers.add_parser(
+        "baseline",
+        help="write a baseline JSON report for a trace",
+    )
+    baseline_parser.add_argument("trace", help="path to the trace file, or - for stdin")
+    baseline_parser.add_argument(
+        "--write-baseline",
+        required=True,
+        type=Path,
+        help="file to write the JSON baseline report to",
+    )
     return parser
 
 
@@ -143,6 +154,65 @@ def _select_rules(rules: list[Rule], only: list[str] | None) -> list[Rule]:
 def _print_rules(rules: list[Rule], fmt: str) -> int:
     print(render_rule_list(rules, fmt))
     return EXIT_CLEAN
+
+
+def _trace_analysis(
+    trace: str,
+    stats: ParseStats,
+    trace_name: str,
+    rules: list[Rule],
+    max_events: int | None,
+    min_severity: str | None,
+) -> Analysis | None:
+    """Read the trace and run the analysis over it.
+
+    Returns None (after printing an error) if the trace cannot be read,
+    cannot be parsed or contains no parsable events.
+    """
+    try:
+        if trace == "-":
+            trace_format, events = iter_lines_trace(sys.stdin, stats)
+        else:
+            trace_format, events = iter_trace(Path(trace), stats)
+    except TraceError as exc:
+        print(f"error: {trace_name}: {exc}", file=sys.stderr)
+        return None
+    except OSError as exc:
+        print(f"error: cannot read trace {trace}: {exc}", file=sys.stderr)
+        return None
+    try:
+        analysis: Analysis = run_analysis(
+            events,
+            trace_format,
+            trace_name,
+            rules,
+            max_events=max_events,
+            min_severity=min_severity,
+        )
+    except TraceError as exc:
+        print(f"error: {trace_name}: {exc}", file=sys.stderr)
+        return None
+    except OSError as exc:
+        print(f"error: cannot read trace {trace_name}: {exc}", file=sys.stderr)
+        return None
+    if analysis.event_count == 0:
+        print(f"error: {trace_name}: trace contains no parsable syscall events", file=sys.stderr)
+        return None
+    if stats.unknown_lines:
+        analysis.warnings.append(
+            f"{stats.unknown_lines} trace line(s) were not understood and were skipped"
+        )
+    if stats.unfinished_lines:
+        analysis.warnings.append(
+            f"{stats.unfinished_lines} unfinished syscall line(s) were dropped; "
+            "sequence evidence may be incomplete"
+        )
+    if stats.resumed_lines:
+        analysis.warnings.append(
+            f"{stats.resumed_lines} resumed syscall line(s) were dropped; "
+            "sequence evidence may be incomplete"
+        )
+    return analysis
 
 
 def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
@@ -176,51 +246,16 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
 
     stats = ParseStats()
     trace_name = "<stdin>" if args.trace == "-" else str(args.trace)
-    try:
-        if args.trace == "-":
-            trace_format, events = iter_lines_trace(sys.stdin, stats)
-        else:
-            trace_format, events = iter_trace(Path(args.trace), stats)
-    except TraceError as exc:
-        print(f"error: {trace_name}: {exc}", file=sys.stderr)
+    analysis = _trace_analysis(
+        args.trace,
+        stats,
+        trace_name,
+        selected,
+        max_events=args.max_events or None,
+        min_severity=args.min_severity,
+    )
+    if analysis is None:
         return EXIT_ERROR
-    except OSError as exc:
-        print(f"error: cannot read trace {args.trace}: {exc}", file=sys.stderr)
-        return EXIT_ERROR
-
-    try:
-        analysis: Analysis = run_analysis(
-            events,
-            trace_format,
-            trace_name,
-            selected,
-            max_events=args.max_events or None,
-            min_severity=args.min_severity,
-        )
-    except TraceError as exc:
-        print(f"error: {trace_name}: {exc}", file=sys.stderr)
-        return EXIT_ERROR
-    except OSError as exc:
-        print(f"error: cannot read trace {trace_name}: {exc}", file=sys.stderr)
-        return EXIT_ERROR
-    if analysis.event_count == 0:
-        print(f"error: {trace_name}: trace contains no parsable syscall events", file=sys.stderr)
-        return EXIT_ERROR
-    if stats.unknown_lines:
-        analysis.warnings.append(
-            f"{stats.unknown_lines} trace line(s) were not understood and were skipped"
-        )
-    if stats.unfinished_lines:
-        analysis.warnings.append(
-            f"{stats.unfinished_lines} unfinished syscall line(s) were dropped; "
-            "sequence evidence may be incomplete"
-        )
-    if stats.resumed_lines:
-        analysis.warnings.append(
-            f"{stats.resumed_lines} resumed syscall line(s) were dropped; "
-            "sequence evidence may be incomplete"
-        )
-
     if baseline is not None:
         payload = render_baseline_report(analysis, baseline)
         print(json.dumps(payload, indent=2))
@@ -240,6 +275,37 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
             "results are incomplete. Raise --max-events to analyze more.",
             file=sys.stderr,
         )
+        return EXIT_ERROR
+    return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
+
+
+def _write_baseline(args: argparse.Namespace) -> int:
+    """Run the analysis for ``args.trace`` and write its JSON report."""
+    try:
+        rules = load_rules(getattr(args, "rules", None))
+    except RuleError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    stats = ParseStats()
+    trace_name = "<stdin>" if args.trace == "-" else str(args.trace)
+    analysis = _trace_analysis(
+        args.trace,
+        stats,
+        trace_name,
+        rules,
+        max_events=None,
+        min_severity=None,
+    )
+    if analysis is None:
+        return EXIT_ERROR
+    payload = render_json(analysis)
+    try:
+        args.write_baseline.write_text(
+            json.dumps(payload, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        print(f"error: cannot write baseline {args.write_baseline}: {exc}", file=sys.stderr)
         return EXIT_ERROR
     return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
 
@@ -270,6 +336,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_CLEAN
     if getattr(args, "command", None) == "diff":
         return _diff_files(args.antiguo, args.nuevo)
+    if getattr(args, "command", None) == "baseline":
+        return _write_baseline(args)
     fmt = args.format or "text"
     return _analyze_file(args, fmt)
 

@@ -1,0 +1,2 @@
+4242 1700000100.000000 setenv("LD_PRELOAD", "/tmp/libevil.so") = 0
+4242 1700000100.500000 execve("/bin/sh", ["/bin/sh"], NULL) = 0

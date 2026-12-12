@@ -294,6 +294,8 @@ def render_sarif(analysis: Analysis, rules: list[Rule]) -> dict[str, Any]:
             "name": rule.name,
             "shortDescription": {"text": rule.name},
             "fullDescription": {"text": rule.description},
+            "help": {"text": rule.description},
+            "defaultConfiguration": {"level": _SARIF_LEVEL.get(rule.severity, "warning")},
         }
         for rule in rules
     ]

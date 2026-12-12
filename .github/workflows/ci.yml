@@ -59,3 +59,28 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y strace
       - name: Real trace test
         run: pytest -q tests/test_real_traces.py
+
+  sarif:
+    name: upload SARIF to code scanning
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Generate SARIF
+        run: syscall-tracer analyze examples/intrusion.trace --format sarif > tracer.sarif
+        continue-on-error: true
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: tracer.sarif

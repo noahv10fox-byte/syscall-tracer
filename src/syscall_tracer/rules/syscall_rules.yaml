@@ -389,3 +389,33 @@ rules:
         args:
           path:
             equals: /proc
+  - id: ST-023
+    attack: TA0003
+    name: Proc sys kernel write
+    description: >-
+      Process opens a file under /proc/sys/kernel for writing, changing
+      kernel settings.
+    severity: high
+    tags: [persistence, defense-evasion]
+    match:
+      syscall: [open, openat, openat2]
+      args:
+        path:
+          glob: ["/proc/sys/kernel/*"]
+        flags:
+          has_any: [O_WRONLY, O_RDWR, O_CREAT, O_APPEND]
+  - id: ST-024
+    attack: TA0002
+    name: LD_PRELOAD library load
+    description: >-
+      Process sets LD_PRELOAD and then execs a program within the
+      window, loading the library.
+    severity: high
+    tags: [execution, persistence]
+    within: 30
+    sequence:
+      - syscall: [setenv]
+        args:
+          name:
+            equals: LD_PRELOAD
+      - syscall: [execve]

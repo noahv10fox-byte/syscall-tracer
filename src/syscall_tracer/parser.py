@@ -312,6 +312,11 @@ def _normalize(
         if len(args) > 3:
             values["env"] = _parse_argv(args[3])
 
+    if syscall == "setenv" and args:
+        values["name"] = _strip_quotes(args[0])
+    if syscall == "setenv" and len(args) > 1:
+        values["value"] = _strip_quotes(args[1])
+
     if syscall == "connect" and len(args) > 1:
         values.update(_parse_sockaddr(args[1]))
 

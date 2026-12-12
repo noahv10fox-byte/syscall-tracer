@@ -221,3 +221,37 @@ Example trace:
 4242 1700000100.000000 unshare(CLONE_NEWUSER) = 0
 4242 1700000100.500000 mount(NULL, "/proc", "proc", 0, NULL) = 0
 ```
+
+### ST-023 - Proc sys kernel write (TA0003, high)
+
+What it does: reports `open`/`openat`/`openat2` calls that open a path under
+`/proc/sys/kernel` for writing, creating or truncating, which changes
+kernel settings.
+
+ATT&CK: TA0003 (Persistence).
+
+False positives known: opens under `/proc/sys/kernel` for reading do not
+fire.
+
+Example trace:
+
+```console
+4242 1700000100.000000 openat(AT_FDCWD, "/proc/sys/kernel/hostname", O_WRONLY) = 3
+```
+
+### ST-024 - LD_PRELOAD library load (TA0002, high)
+
+What it does: reports a `setenv("LD_PRELOAD", ...)` followed by an
+`execve` within 30 seconds, loading the library via LD_PRELOAD.
+
+ATT&CK: TA0002 (Execution).
+
+False positives known: an `execve` without a preceding `setenv` for
+`LD_PRELOAD` does not fire.
+
+Example trace:
+
+```console
+4242 1700000100.000000 setenv("LD_PRELOAD", "/tmp/libevil.so") = 0
+4242 1700000100.500000 execve("/bin/sh", ["/bin/sh"], NULL) = 0
+```

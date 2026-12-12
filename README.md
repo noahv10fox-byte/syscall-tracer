@@ -16,7 +16,7 @@ need a fast, repeatable first pass. It is not an EDR, it does not hook the kerne
 and it does not block anything. It reads a file and reports evidence.
 
 - Python 3.11+, standard library plus PyYAML.
-- 22 declarative YAML rules with argument conditions and time windows.
+- 24 declarative YAML rules with argument conditions and time windows.
 - Sliding-window engine, per-process score, per-thread grouping.
 - Exit code that fits a shell script or CI job.
 - One trace per rule in the test suite, plus clean and multi-behavior traces.
@@ -93,6 +93,10 @@ each process.
 id and process. The summary gains `baseline_removed` with the number of
 findings that are gone compared to the baseline.
 
+A baseline can also be written with the `baseline` subcommand:
+`syscall-tracer baseline <trace> --write-baseline FILE` stores the current
+JSON report in FILE.
+
 ## Ejemplo real
 
 Two traces are in [`examples/`](examples/): a normal web server and a full
@@ -101,9 +105,9 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.6.0
+syscall-tracer 0.7.0
 Trace:   examples/intrusion.trace (strace)
-Events:  16 | processes 1 | threads 1 | rules 22 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
+Events:  16 | processes 1 | threads 1 | rules 24 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
 
 Findings
@@ -177,7 +181,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
     "truncated": false,
     "processes": 1,
     "threads": 1,
-    "rules_loaded": 22,
+    "rules_loaded": 24,
     "findings": 0,
     "critical": 0,
     "high": 0,
@@ -208,10 +212,10 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 0.6.0
+# syscall-tracer 0.7.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
-**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 22  
+**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 24  
 **Findings:** 11 (critical 0, high 8, medium 3, low 0) | **Max score:** 100/100
 
 ## Findings
@@ -310,6 +314,8 @@ set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 | ST-020 | `ptrace` with `PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid | Debuggers and tools that rewrite another process |
 | ST-021 | `memfd_create` then `execveat` on `/proc/self/fd/<fd>` (30 s) | Apps that exec files from procfs fds |
 | ST-022 | `unshare` with `CLONE_NEWUSER` then `mount` over `/proc` (30 s) | Container tools that mount procfs |
+| ST-023 | `open`/`openat`/`openat2` on a path under `/proc/sys/kernel` with write flags | Config tools that touch kernel sysctls |
+| ST-024 | `setenv("LD_PRELOAD", ...)` then `execve` within 30 s | Profilers that set LD_PRELOAD without exec |
 
 ### Rule list
 
@@ -339,6 +345,8 @@ ST-019  high  TA0003  Process loads or unloads a kernel module with init_module 
 ST-020  high  TA0005  Process rewrites another process memory or registers with ptrace PTRACE_POKETEXT or PTRACE_SETREGS against a target process.
 ST-021  high  TA0002  Process creates a memfd and then executes a file under /proc/self/fd within the window, loading code from an anonymous file.
 ST-022  high  TA0005  Process creates a user namespace with unshare(CLONE_NEWUSER) and then mounts over /proc, escaping the container view.
+ST-023  high  TA0003  Process opens a file under /proc/sys/kernel for writing, changing kernel settings.
+ST-024  high  TA0002  Process sets LD_PRELOAD and then execs a program within the window, loading the library.
 ```
 
 ### Rule format
@@ -409,20 +417,25 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 ## SARIF
 
 `--format sarif` writes a SARIF 2.1.0 file for the analysis. The file
-declares one rule per each of the 22 rules and gives each finding its
-`ruleId`. The severity maps to a SARIF level: critical and high to `error`,
-medium to `warning`, low to `note`. Each result `locations` entry points at
-the trace.
+declares one rule per each of the 24 rules; each rule descriptor carries
+its id, name, severity (mapped to a SARIF level: critical and high to
+`error`, medium to `warning`, low to `note`) and a `help` with the rule
+description. Each finding gives its `ruleId`, and each result
+`locations` entry points at the trace.
 
 ```console
 syscall-tracer analyze examples/intrusion.trace --format sarif > intrusion.sarif
 ```
 
 The SARIF 2.1.0 schema is bundled in
-[`schema/sarif-2.1.0.json`](schema/sarif-2.1.0.json). To upload the file to
-GitHub code scanning, save it and use **Code scanning** -> **New analysis**
--> **Upload SARIF file**, or add a workflow step with
-`github/codeql-action/upload-sarif@v3` and `sarif_file: intrusion.sarif`.
+[`schema/sarif-2.1.0.json`](schema/sarif-2.1.0.json). The CI workflow has
+a `sarif` job that generates the SARIF from
+[`examples/intrusion.trace`](examples/intrusion.trace) and uploads it to
+code scanning with `github/codeql-action/upload-sarif@v4`.
+
+To upload the file yourself, save it and use **Code scanning** ->
+**New analysis** -> **Upload SARIF file**, or add a workflow step with
+`github/codeql-action/upload-sarif@v4` and `sarif_file: intrusion.sarif`.
 
 ## Known limits
 
@@ -448,7 +461,7 @@ line-by-line streaming applies to strace input.
 
 ### What the rules do not cover
 
-The 22 rules work on syscall names, paths, ports and execve argv/env. They do
+The 24 rules work on syscall names, paths, ports and execve argv/env. They do
 not read file contents or kernel state. These areas are not covered, by design:
 
 | Area | Why it is not covered |

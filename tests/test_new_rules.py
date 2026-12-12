@@ -1,4 +1,4 @@
-"""Tests for the ST-019..ST-022 rules: positive, negative and boundary."""
+"""Tests for the ST-019..ST-024 rules: positive, negative and boundary."""
 
 from __future__ import annotations
 
@@ -121,5 +121,63 @@ def test_st022_boundary_mount_other_target() -> None:
         [
             "4242 1700000100.000000 unshare(CLONE_NEWUSER) = 0",
             '4242 1700000100.500000 mount(NULL, "/tmp", "tmpfs", 0, NULL) = 0',
+        ],
+    )
+
+
+def test_st023_proc_sys_kernel_write_fires() -> None:
+    assert fired(
+        "ST-023",
+        ['4242 1700000100.000000 openat(AT_FDCWD, "/proc/sys/kernel/hostname", O_WRONLY) = 3'],
+    )
+
+
+def test_st023_negative_openat_other_path() -> None:
+    assert not fired(
+        "ST-023",
+        ['4242 1700000100.000000 openat(AT_FDCWD, "/etc/shadow", O_WRONLY) = 3'],
+    )
+
+
+def test_st023_boundary_read_only_does_not_fire() -> None:
+    assert not fired(
+        "ST-023",
+        ['4242 1700000100.000000 openat(AT_FDCWD, "/proc/sys/kernel/hostname", O_RDONLY) = 3'],
+    )
+
+
+def test_st024_setenv_ld_preload_then_execve_fires() -> None:
+    assert fired(
+        "ST-024",
+        [
+            '4242 1700000100.000000 setenv("LD_PRELOAD", "/tmp/libevil.so") = 0',
+            '4242 1700000100.500000 execve("/bin/sh", ["/bin/sh"], NULL) = 0',
+        ],
+    )
+
+
+def test_st024_negative_execve_without_setenv() -> None:
+    assert not fired(
+        "ST-024",
+        ['4242 1700000100.000000 execve("/bin/sh", ["/bin/sh"], NULL) = 0'],
+    )
+
+
+def test_st024_negative_setenv_other_var() -> None:
+    assert not fired(
+        "ST-024",
+        [
+            '4242 1700000100.000000 setenv("PATH", "/usr/bin") = 0',
+            '4242 1700000100.500000 execve("/bin/sh", ["/bin/sh"], NULL) = 0',
+        ],
+    )
+
+
+def test_st024_boundary_outside_window() -> None:
+    assert not fired(
+        "ST-024",
+        [
+            '4242 1700000100.000000 setenv("LD_PRELOAD", "/tmp/libevil.so") = 0',
+            '4242 1700000140.000000 execve("/bin/sh", ["/bin/sh"], NULL) = 0',
         ],
     )

@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- SARIF 2.1.0 rule metadata: each rule descriptor now includes its severity
+  (via `defaultConfiguration.level`) and a `help` text, and each finding
+  carries its location in the trace (artifactLocation.uri). The SARIF
+  output is validated against the published schema in tests.
+- A `sarif` job in the CI workflow that generates the SARIF from
+  `examples/intrusion.trace` and uploads it to code scanning with
+  `github/codeql-action/upload-sarif@v4`.
+- `baseline` subcommand: `syscall-tracer baseline <trace> --write-baseline FILE`
+  writes the current JSON report to FILE.
+- Two new bundled rules: ST-023 Proc sys kernel write
+  (`open`/`openat`/`openat2` on a path under `/proc/sys/kernel` with write
+  flags) and ST-024 LD_PRELOAD library load
+  (`setenv("LD_PRELOAD", ...)` followed by `execve` within 30 seconds),
+  with synthetic traces and ficha entries in `docs/rules.md`.
+
+### Changed
+
+- Version bumped to 0.7.0.
+- Parser support for `setenv` arguments (`name` and `value`).
+- Rule count assertions updated from 22 to 24.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

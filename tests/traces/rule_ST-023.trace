@@ -1,0 +1,1 @@
+4242 1700000100.000000 openat(AT_FDCWD, "/proc/sys/kernel/hostname", O_WRONLY) = 3
