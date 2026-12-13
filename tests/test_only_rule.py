@@ -48,7 +48,7 @@ def test_only_rule_glob_prefix(capsys: pytest.CaptureFixture[str]) -> None:
     )
     assert code == 0
     payload = json.loads(out)
-    assert payload["summary"]["rules_loaded"] == 24
+    assert payload["summary"]["rules_loaded"] == 28
 
 
 def test_only_rule_unknown_id_in_list_exits_two(capsys: pytest.CaptureFixture[str]) -> None:

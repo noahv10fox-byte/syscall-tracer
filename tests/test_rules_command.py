@@ -9,12 +9,12 @@ import pytest
 from syscall_tracer.cli import main
 
 
-def test_rules_command_lists_18_rules(capsys: pytest.CaptureFixture[str]) -> None:
+def test_rules_command_lists_28_rules(capsys: pytest.CaptureFixture[str]) -> None:
     code = main(["rules"])
     out = capsys.readouterr().out
     assert code == 0
     lines = [line for line in out.strip().split("\n") if line]
-    assert len(lines) == 24
+    assert len(lines) == 28
     ids: list[str] = []
     for line in lines:
         parts = line.split("  ", 3)
@@ -25,7 +25,7 @@ def test_rules_command_lists_18_rules(capsys: pytest.CaptureFixture[str]) -> Non
         assert re.fullmatch(r"TA\d{4}", attack)
         assert description.strip()
         ids.append(rule_id)
-    assert len(set(ids)) == 24
+    assert len(set(ids)) == 28
 
 
 def test_rules_command_output_has_id_severity_attack_and_description(
@@ -34,7 +34,7 @@ def test_rules_command_output_has_id_severity_attack_and_description(
     main(["rules"])
     out = capsys.readouterr().out
     lines = [line for line in out.strip().split("\n") if line]
-    assert len(lines) == 24
+    assert len(lines) == 28
     for line in lines:
         parts = line.split("  ", 3)
         assert len(parts) == 4

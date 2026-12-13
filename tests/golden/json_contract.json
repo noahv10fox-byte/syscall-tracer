@@ -9,7 +9,7 @@
     "truncated": false,
     "processes": 1,
     "threads": 2,
-    "rules_loaded": 24,
+    "rules_loaded": 28,
     "findings": 9,
     "critical": 0,
     "high": 6,
@@ -78,42 +78,6 @@
       ]
     },
     {
-      "rule_id": "ST-009",
-      "rule_name": "SUID or SGID bit set",
-      "severity": "medium",
-      "pid": 4242,
-      "tid": 4242,
-      "start": "2023-11-14T23:03:20.300000Z",
-      "end": "2023-11-14T23:03:20.300000Z",
-      "start_seconds": 1700003000.3,
-      "end_seconds": 1700003000.3,
-      "duration_seconds": 0.0,
-      "score": 15,
-      "evidence": [
-        "4242  1700003000.300000 chmod(\"/tmp/.k\", 04755) = 0"
-      ],
-      "paths": [
-        "/tmp/.k"
-      ]
-    },
-    {
-      "rule_id": "ST-007",
-      "rule_name": "Outbound connection to an unusual port",
-      "severity": "medium",
-      "pid": 4242,
-      "tid": 4242,
-      "start": "2023-11-14T23:03:20.500000Z",
-      "end": "2023-11-14T23:03:20.500000Z",
-      "start_seconds": 1700003000.5,
-      "end_seconds": 1700003000.5,
-      "duration_seconds": 0.0,
-      "score": 15,
-      "evidence": [
-        "4242  1700003000.500000 connect(5, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr(\"203.0.113.9\")}, 16) = 0"
-      ],
-      "paths": []
-    },
-    {
       "rule_id": "ST-008",
       "rule_name": "Outbound connection to a known C2 port",
       "severity": "high",
@@ -150,25 +114,6 @@
       ]
     },
     {
-      "rule_id": "ST-006",
-      "rule_name": "Shell spawned with a command",
-      "severity": "medium",
-      "pid": 4242,
-      "tid": 4242,
-      "start": "2023-11-14T23:03:20.700000Z",
-      "end": "2023-11-14T23:03:20.700000Z",
-      "start_seconds": 1700003000.7,
-      "end_seconds": 1700003000.7,
-      "duration_seconds": 0.0,
-      "score": 15,
-      "evidence": [
-        "4242  1700003000.700000 execve(\"/bin/sh\", [\"/bin/sh\", \"-c\", \"echo pwned\"], 0x7ffd3a1b2c30) = 0"
-      ],
-      "paths": [
-        "/bin/sh"
-      ]
-    },
-    {
       "rule_id": "ST-012",
       "rule_name": "Write to another process memory",
       "severity": "high",
@@ -185,6 +130,61 @@
       ],
       "paths": [
         "/proc/4242/mem"
+      ]
+    },
+    {
+      "rule_id": "ST-009",
+      "rule_name": "SUID or SGID bit set",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.300000Z",
+      "end": "2023-11-14T23:03:20.300000Z",
+      "start_seconds": 1700003000.3,
+      "end_seconds": 1700003000.3,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.300000 chmod(\"/tmp/.k\", 04755) = 0"
+      ],
+      "paths": [
+        "/tmp/.k"
+      ]
+    },
+    {
+      "rule_id": "ST-007",
+      "rule_name": "Outbound connection to an unusual port",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.500000Z",
+      "end": "2023-11-14T23:03:20.500000Z",
+      "start_seconds": 1700003000.5,
+      "end_seconds": 1700003000.5,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.500000 connect(5, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr(\"203.0.113.9\")}, 16) = 0"
+      ],
+      "paths": []
+    },
+    {
+      "rule_id": "ST-006",
+      "rule_name": "Shell spawned with a command",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.700000Z",
+      "end": "2023-11-14T23:03:20.700000Z",
+      "start_seconds": 1700003000.7,
+      "end_seconds": 1700003000.7,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.700000 execve(\"/bin/sh\", [\"/bin/sh\", \"-c\", \"echo pwned\"], 0x7ffd3a1b2c30) = 0"
+      ],
+      "paths": [
+        "/bin/sh"
       ]
     }
   ],

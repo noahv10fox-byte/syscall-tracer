@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from syscall_tracer.engine import analyze
-from syscall_tracer.model import Event
+from syscall_tracer.model import Event, severity_rank
 from syscall_tracer.parser import parse_strace
 from syscall_tracer.rules import Rule, load_rules, parse_rules
 from tests.helpers import RULE_TRACES, analyze_file, event
@@ -65,6 +65,18 @@ def test_multi_behavior_process_scores_high(rules: list[Rule]) -> None:
     assert process.severity == "high"
     assert process.findings == len(analysis.findings)
     assert analysis.thread_count == 2
+
+
+def test_two_rules_in_one_trace_ordered_by_severity(rules: list[Rule]) -> None:
+    analysis = analyze_file("multi.trace", rules)
+    fired = [finding.rule_id for finding in analysis.findings]
+    assert len(set(fired)) >= 2
+    ranks = [severity_rank(finding.severity) for finding in analysis.findings]
+    assert ranks == sorted(ranks, reverse=True)
+    order = {rule_id: index for index, rule_id in enumerate(fired)}
+    # ST-008 (high) is listed before ST-009 (medium) even though ST-009
+    # appears earlier in the trace.
+    assert order["ST-008"] < order["ST-009"]
 
 
 def test_auditd_trace_findings(rules: list[Rule]) -> None:

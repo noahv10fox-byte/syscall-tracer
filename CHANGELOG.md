@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- Version bump to 1.1.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- Four new rules, each with an example trace in `tests/traces/`:
+  - ST-025: `ptrace` with `PTRACE_TRACEME` (anti-debug).
+  - ST-026: `unlink` of the own binary in execution.
+  - ST-027: read of `/proc/self/maps` or `/proc/<pid>/status` with
+    `O_RDONLY`.
+  - ST-028: `memfd_create` followed by `fexecve` on that descriptor.
+- `fexecve` now exposes its file descriptor argument to the rule engine.
+- Test that two distinct rules can fire in the same trace and that the
+  report orders findings by severity, not by order of appearance.
+
+### Changed
+
+- Findings in the report (JSON and text) are ordered by severity first,
+  then by order of appearance.
+- The JSON golden for `tests/traces/multi.trace` is regenerated:
+  `summary.rules_loaded` is 28 instead of 24. Keys, types and values
+  otherwise unchanged.
+
+### Stability
+
+- The JSON contract stays as is: keys, types and values are frozen by
+  `tests/test_json_contract.py`.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

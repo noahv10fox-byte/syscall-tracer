@@ -1,0 +1,2 @@
+1115  1700001500.100000 readlink("/proc/self/exe", "/usr/local/bin/dropper", 4096) = 26
+1115  1700001500.300000 unlink("/usr/local/bin/dropper") = 0

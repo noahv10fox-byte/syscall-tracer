@@ -257,3 +257,70 @@ Example trace:
 4242 1700000100.000000 setenv("LD_PRELOAD", "/tmp/libevil.so") = 0
 4242 1700000100.500000 execve("/bin/sh", ["/bin/sh"], NULL) = 0
 ```
+
+### ST-025 - ptrace TRACEME (TA0005, high)
+
+What it does: reports `ptrace` calls with `PTRACE_TRACEME`, an anti-debug
+technique that stops the analysis of the process.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: `PTRACE_ATTACH`, `PTRACE_SEIZE` or
+`PTRACE_POKETEXT`/`PTRACE_SETREGS` do not fire.
+
+Example trace:
+
+```console
+1111  1700001200.000000 ptrace(PTRACE_TRACEME, 0, NULL, NULL) = 0
+```
+
+### ST-026 - Binary unlink (TA0005, high)
+
+What it does: reports a `readlink("/proc/self/exe", ...)` followed by an
+`unlink` of that own binary within 30 seconds, removing the dropper on the
+fly.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: an `unlink` of any other path does not fire, and the
+own binary is only unlinked after the `/proc/self/exe` readlink capture.
+
+Example trace:
+
+```console
+1115  1700001500.100000 readlink("/proc/self/exe", "/usr/local/bin/dropper", 4096) = 26
+1115  1700001500.300000 unlink("/usr/local/bin/dropper") = 0
+```
+
+### ST-027 - Proc maps or status read (TA0005, medium)
+
+What it does: reports `open`/`openat`/`openat2` calls that read
+`/proc/self/maps` or a `/proc/<pid>/status` file.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: other `/proc/<pid>` files and opens without
+`O_RDONLY` do not fire.
+
+Example trace:
+
+```console
+1111  1700001400.000000 open("/proc/self/maps", O_RDONLY) = 3
+```
+
+### ST-028 - memfd executed via fexecve (TA0002, high)
+
+What it does: reports a `memfd_create` followed by `fexecve` on the same
+file descriptor within 30 seconds, loading code from an anonymous file.
+
+ATT&CK: TA0002 (Execution).
+
+False positives known: an `execve` or `execveat` on `/proc/self/fd/<fd>`
+without a preceding `memfd_create` does not fire.
+
+Example trace:
+
+```console
+4242 1700001500.000000 memfd_create("m", 0) = 5
+4242 1700001500.500000 fexecve(5, NULL, [], NULL) = 0
+```

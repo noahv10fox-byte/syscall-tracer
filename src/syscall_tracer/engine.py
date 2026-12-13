@@ -164,7 +164,12 @@ def analyze(
             raise ValueError(f"unknown severity: {min_severity}")
         minimum = severity_rank(minimum_name)
         findings = [finding for finding in findings if severity_rank(finding.severity) >= minimum]
-    findings.sort(key=lambda finding: (finding.start, finding.pid, finding.rule_id))
+
+    def finding_order(finding: Finding) -> tuple[int, float, int, str]:
+        # The report lists findings by severity first, then by appearance.
+        return (-severity_rank(finding.severity), finding.start, finding.pid, finding.rule_id)
+
+    findings.sort(key=finding_order)
     chains = _build_chains(findings)
     findings_by_pid: dict[int, list[Finding]] = {pid: [] for pid in tids_by_pid}
     for finding in findings:

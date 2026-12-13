@@ -515,3 +515,87 @@ rules:
           name:
             equals: LD_PRELOAD
       - syscall: [execve]
+
+  - id: ST-025
+    detects: >-
+      `ptrace` with PTRACE_TRACEME (autodebug)
+    false_positives: >-
+      Security tools that use ptrace
+    attack: TA0005
+    name: ptrace TRACEME
+    description: >-
+      Process calls ptrace with PTRACE_TRACEME at the start of the trace,
+      an anti-debug technique that stops the analysis of the process.
+    severity: high
+    tags: [defense-evasion]
+    match:
+      syscall: [ptrace]
+      args:
+        request:
+          in: [PTRACE_TRACEME]
+  - id: ST-026
+    detects: >-
+      unlink of the own binary in execution
+    false_positives: >-
+      Self-updating or cleanup scripts that delete their binary
+    attack: TA0005
+    name: Binary unlink
+    description: >-
+      Process unlinks its own binary while it is running, a common way
+      to remove the dropper on the fly.
+    severity: high
+    tags: [defense-evasion]
+    within: 30
+    sequence:
+      - syscall: [readlink, readlinkat]
+        args:
+          path:
+            equals: /proc/self/exe
+        capture:
+          target: exe
+      - syscall: [unlink, unlinkat]
+        args:
+          path:
+            from: exe
+  - id: ST-027
+    detects: >-
+      Read of `/proc/self/maps` or `/proc/<pid>/status`
+    false_positives: >-
+      Process introspection tools
+    attack: TA0005
+    name: Proc maps or status read
+    description: >-
+      Process reads /proc/self/maps or a /proc/<pid>/status file, a
+      common sandbox detection signal.
+    severity: medium
+    tags: [defense-evasion]
+    match:
+      syscall: [open, openat, openat2]
+      args:
+        path:
+          glob:
+            - /proc/self/maps
+            - /proc/*/status
+        flags:
+          has_any: [O_RDONLY]
+  - id: ST-028
+    detects: >-
+      `memfd_create` followed by `fexecve` on that descriptor
+    false_positives: >-
+      Apps that exec files from memfds
+    attack: TA0002
+    name: memfd executed via fexecve
+    description: >-
+      Process creates a memfd and then executes it with fexecve,
+      loading code from an anonymous file.
+    severity: high
+    tags: [execution]
+    within: 30
+    sequence:
+      - syscall: [memfd_create]
+        capture:
+          fd: memfd
+      - syscall: [fexecve]
+        args:
+          fd:
+            from: memfd

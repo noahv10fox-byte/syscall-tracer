@@ -311,6 +311,8 @@ def _normalize(
         values["argv"] = _parse_argv(args[2])
         if len(args) > 3:
             values["env"] = _parse_argv(args[3])
+    if syscall == "fexecve" and args:
+        values["fd"] = args[0].strip()
 
     if syscall == "setenv" and args:
         values["name"] = _strip_quotes(args[0])
