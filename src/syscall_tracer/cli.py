@@ -14,8 +14,10 @@ from syscall_tracer.model import Analysis, normalize_severity
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import (
     BaselineError,
+    compare_findings,
     load_baseline,
     render_baseline_report,
+    render_compare,
     render_diff,
     render_html,
     render_json,
@@ -141,6 +143,30 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         type=Path,
         help="file to write the JSON baseline report to",
+    )
+    compare_parser = subparsers.add_parser(
+        "compare",
+        help="compare two traces and show what changed",
+    )
+    compare_parser.add_argument(
+        "viejo",
+        help="path to the old trace, or - for stdin",
+    )
+    compare_parser.add_argument(
+        "nuevo",
+        help="path to the new trace, or - for stdin",
+    )
+    compare_parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default=None,
+        help="output format (default: text)",
+    )
+    compare_parser.add_argument(
+        "--rules",
+        type=Path,
+        default=None,
+        help="rule file to use instead of the bundled YAML",
     )
     return parser
 
@@ -322,6 +348,52 @@ def _diff_files(antiguo: str, nuevo: str) -> int:
     return EXIT_CLEAN
 
 
+def _compare_trace(trace: str, rules: list[Rule]) -> Analysis | None:
+    """Analyze one trace for the compare command, rejecting malformed lines."""
+    stats = ParseStats()
+    trace_name = "<stdin>" if trace == "-" else trace
+    analysis = _trace_analysis(
+        trace,
+        stats,
+        trace_name,
+        rules,
+        max_events=None,
+        min_severity=None,
+    )
+    if analysis is None:
+        return None
+    if stats.unknown_lines:
+        print(
+            f"error: {trace_name}: {stats.unknown_lines} trace line(s) were not "
+            "understood; compare needs clean traces",
+            file=sys.stderr,
+        )
+        return None
+    return analysis
+
+
+def _compare_files(args: argparse.Namespace) -> int:
+    """Run the ``compare`` subcommand on two traces."""
+    try:
+        rules = load_rules(getattr(args, "rules", None))
+    except RuleError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    fmt = getattr(args, "format", None) or "text"
+    old = _compare_trace(args.viejo, rules)
+    if old is None:
+        return EXIT_ERROR
+    new = _compare_trace(args.nuevo, rules)
+    if new is None:
+        return EXIT_ERROR
+    payload = compare_findings(old, new)
+    if fmt == "json":
+        print(json.dumps(payload, indent=2))
+    else:
+        print(render_compare(payload))
+    return EXIT_CLEAN if not payload["has_changes"] else EXIT_HIGH
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns 0 when clean, 1 on high findings, 2 on errors."""
     parser = build_parser()
@@ -338,6 +410,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _diff_files(args.antiguo, args.nuevo)
     if getattr(args, "command", None) == "baseline":
         return _write_baseline(args)
+    if getattr(args, "command", None) == "compare":
+        return _compare_files(args)
     fmt = args.format or "text"
     return _analyze_file(args, fmt)
 

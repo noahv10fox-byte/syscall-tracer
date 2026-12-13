@@ -1,0 +1,10 @@
+2001  1700002000.100000 openat(AT_FDCWD, "/etc/nginx/nginx.conf", O_RDONLY) = 3</etc/nginx/nginx.conf>
+2001  1700002000.200000 read(3</etc/nginx/nginx.conf>, "user www-data;\n", 4096) = 15
+2001  1700002000.300000 close(3) = 0
+2001  1700002000.400000 openat(AT_FDCWD, "/var/www/html/index.html", O_WRONLY|O_CREAT|O_TRUNC, 0644) = 4</var/www/html/index.html>
+2001  1700002000.500000 write(4</var/www/html/index.html>, "<html></html>\n", 14) = 14
+2001  1700002000.600000 close(4) = 0
+2001  1700002000.700000 socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) = 5
+2001  1700002000.800000 connect(5, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("93.184.216.34")}, 16) = 0
+2001  1700002000.900000 chmod("/var/www/html/index.html", 0644) = 0
+2001  1700002001.000000 +++ exited with 0 +++

@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.7.0
+syscall-tracer 0.8.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 24 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -212,7 +212,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 0.7.0
+# syscall-tracer 0.8.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 24  
@@ -281,6 +281,68 @@ Reglas nuevas:
 Reglas que desaparecen:
 Ninguna
 ```
+
+## compare
+
+`syscall-tracer compare <viejo> <nuevo>` compares two traces of the same
+binary and shows only what changed: the rules that appear, the rules that
+disappear, and the rules whose severity goes up. It uses the same parser,
+rules and engine as `analyze`.
+
+The traces used in the tests are in [`tests/traces/`](tests/traces/):
+`compare_clean.trace` (no findings), `compare_rule.trace` (it adds the
+ST-001 finding) and `compare_same.trace` (a copy of `compare_rule.trace`).
+Robustness fixtures: `bad_line.trace` (a malformed line in the middle),
+`unordered.trace` (descending timestamps) and `repeated_syscalls.trace`
+(the same syscall repeated 3000 times).
+
+```console
+$ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace
+compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace
+
+Reglas nuevas:
+- ST-001
+
+Reglas que desaparecen:
+Ninguna
+
+Reglas que suben de severidad:
+Ninguna
+```
+
+Comparing `compare_rule.trace` with `compare_clean.trace` shows the opposite
+(ruling out ST-001), and comparing `compare_rule.trace` with
+`compare_same.trace` prints "Sin diferencias." and exits 0.
+
+Exit codes for `compare`: 0 if there are no differences, 1 if there are,
+2 if a trace cannot be read or has a malformed line (compare needs clean
+traces). Unordered timestamps are allowed.
+
+`--format json` writes a payload that is validated against
+[`schema/compare.schema.json`](schema/compare.schema.json):
+
+```console
+$ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace --format json
+{
+  "schema_version": "1.0",
+  "old": "tests/traces/compare_clean.trace",
+  "new": "tests/traces/compare_rule.trace",
+  "new_rules": [
+    "ST-001"
+  ],
+  "removed_rules": [],
+  "severity_changes": [],
+  "has_changes": true
+}
+```
+
+How to read the JSON: `schema_version` is the schema version of the payload
+(the same "1.0" as the report schema), `old` and `new` are the trace paths
+as given, `new_rules` are the rule ids that only the new trace has,
+`removed_rules` are the rule ids that only the old trace has, and
+`severity_changes` lists the rule ids present in both whose severity went up
+(each entry has `rule_id`, `from` and `to`). `has_changes` is true when any
+of them is non-empty.
 
 ## Rules
 
@@ -477,6 +539,8 @@ the CI runners.
   every syscall's arguments (only the ones the rules use). auditd records are
 grouped by audit id, so an auditd trace is read into memory as a whole; the
 line-by-line streaming applies to strace input.
+- `compare` needs clean traces: a trace with a line that the parser cannot
+  understand makes it exit 2 with an error message.
 
 ### What the rules do not cover
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from syscall_tracer import __version__
-from syscall_tracer.model import Analysis, Finding, severity_rank
+from syscall_tracer.model import SCHEMA_VERSION, Analysis, Finding, severity_rank
 from syscall_tracer.rules import Rule, describe_rule
 
 
@@ -238,6 +238,59 @@ def render_html(analysis: Analysis, rules: list[Rule]) -> str:
             parts.append(f"<p>{_esc(event.raw)}</p>")
     parts.append("</body></html>")
     return "\n".join(parts)
+
+
+def compare_findings(old: Analysis, new: Analysis) -> dict[str, Any]:
+    """Compare the rule ids and severities of two analyses."""
+    old_map = {finding.rule_id: finding.severity for finding in old.findings}
+    new_map = {finding.rule_id: finding.severity for finding in new.findings}
+    new_rules = sorted(set(new_map) - set(old_map))
+    removed_rules = sorted(set(old_map) - set(new_map))
+    severity_changes: list[dict[str, str]] = []
+    for rule_id in sorted(set(old_map) & set(new_map)):
+        if severity_rank(new_map[rule_id]) > severity_rank(old_map[rule_id]):
+            severity_changes.append(
+                {"rule_id": rule_id, "from": old_map[rule_id], "to": new_map[rule_id]}
+            )
+    has_changes = bool(new_rules or removed_rules or severity_changes)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "old": old.trace,
+        "new": new.trace,
+        "new_rules": new_rules,
+        "removed_rules": removed_rules,
+        "severity_changes": severity_changes,
+        "has_changes": has_changes,
+    }
+
+
+def render_compare(payload: dict[str, Any]) -> str:
+    """Text output for the compare payload."""
+    lines = [f"compare {payload['old']} {payload['new']}", ""]
+    if not payload["has_changes"]:
+        lines.append("Sin diferencias.")
+        return "\n".join(lines)
+    lines.append("Reglas nuevas:")
+    if payload["new_rules"]:
+        lines.extend(f"- {rule_id}" for rule_id in payload["new_rules"])
+    else:
+        lines.append("Ninguna")
+    lines.append("")
+    lines.append("Reglas que desaparecen:")
+    if payload["removed_rules"]:
+        lines.extend(f"- {rule_id}" for rule_id in payload["removed_rules"])
+    else:
+        lines.append("Ninguna")
+    lines.append("")
+    lines.append("Reglas que suben de severidad:")
+    if payload["severity_changes"]:
+        lines.extend(
+            f"- {change['rule_id']} ({change['from']} -> {change['to']})"
+            for change in payload["severity_changes"]
+        )
+    else:
+        lines.append("Ninguna")
+    return "\n".join(lines)
 
 
 def render_json(analysis: Analysis) -> dict[str, Any]:

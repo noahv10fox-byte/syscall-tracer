@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- `compare <viejo> <nuevo>` subcommand: compares two traces of the same
+  binary and lists only the rules that appear, the rules that disappear,
+  and the rules whose severity goes up. `--format json` writes a payload
+  (with `schema_version`) validated against `schema/compare.schema.json`.
+  Exit codes: 0 if there are no differences, 1 if there are, 2 if a
+  trace cannot be read or has a malformed line.
+- Hand-made traces for the compare tests: `tests/traces/compare_clean.trace`,
+  `tests/traces/compare_rule.trace` and `tests/traces/compare_same.trace`.
+- `schema/compare.schema.json` describing the compare JSON output.
+
+### Changed
+
+- Version bumped to 0.8.0.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

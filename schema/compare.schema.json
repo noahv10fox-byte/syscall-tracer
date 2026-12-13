@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/noahv10fox-byte/syscall-tracer/schema/compare.schema.json",
+  "title": "syscall-tracer compare output",
+  "description": "JSON output of `syscall-tracer compare <viejo> <nuevo>`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "old",
+    "new",
+    "new_rules",
+    "removed_rules",
+    "severity_changes",
+    "has_changes"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "old": {"type": "string"},
+    "new": {"type": "string"},
+    "new_rules": {"type": "array", "items": {"type": "string"}},
+    "removed_rules": {"type": "array", "items": {"type": "string"}},
+    "severity_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "from", "to"],
+        "properties": {
+          "rule_id": {"type": "string"},
+          "from": {"type": "string"},
+          "to": {"type": "string"}
+        }
+      }
+    },
+    "has_changes": {"type": "boolean"}
+  }
+}
