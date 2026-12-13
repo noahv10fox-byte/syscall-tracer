@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from syscall_tracer import __version__
 from syscall_tracer.cli import build_parser, main
 from syscall_tracer.report import format_time
 from syscall_tracer.rules import load_rules
@@ -59,7 +60,7 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
 def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
     assert code == 1
-    assert out.startswith("# syscall-tracer 0.9.0")
+    assert out.startswith("# syscall-tracer 1.0.0")
     assert "## Findings" in out
     assert "| Regla | Severidad | Proceso | Técnica ATT&CK |" in out
     assert "| ST-001 | HIGH | pid 4242 | TA0006 |" in out
@@ -446,3 +447,28 @@ def test_html_trace_with_unknown_line(tmp_path: Path, capsys: pytest.CaptureFixt
     code, out, _ = run(["analyze", str(path), "--format", "html"], capsys)
     assert code == 1
     assert "Warning: 1 trace line(s) were not understood and were skipped" in out
+
+
+def test_version_flag_prints_the_real_version(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--version"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert out.strip() == f"syscall-tracer {__version__}"
+
+
+def test_exit_code_zero_without_findings(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "clean.trace")], capsys)
+    assert code == 0
+    assert "Findings: 0" in out
+
+
+def test_exit_code_one_with_high_findings(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, _ = run(["analyze", str(TRACES / "multi.trace")], capsys)
+    assert code == 1
+
+
+def test_exit_code_two_on_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(["analyze", "missing.trace"], capsys)
+    assert code == 2
+    assert "error" in err

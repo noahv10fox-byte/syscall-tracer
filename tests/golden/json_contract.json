@@ -1,0 +1,264 @@
+{
+  "tool": "syscall-tracer",
+  "schema_version": "1.0",
+  "warnings": [],
+  "trace": "tests/traces/multi.trace",
+  "format": "strace",
+  "summary": {
+    "events": 9,
+    "truncated": false,
+    "processes": 1,
+    "threads": 2,
+    "rules_loaded": 24,
+    "findings": 9,
+    "critical": 0,
+    "high": 6,
+    "medium": 3,
+    "low": 0,
+    "max_score": 100,
+    "start": "2023-11-14T23:03:20.050000Z",
+    "end": "2023-11-14T23:03:20.800000Z"
+  },
+  "findings": [
+    {
+      "rule_id": "ST-001",
+      "rule_name": "Sensitive credential read",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.100000Z",
+      "end": "2023-11-14T23:03:20.100000Z",
+      "start_seconds": 1700003000.1,
+      "end_seconds": 1700003000.1,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4242  1700003000.100000 openat(AT_FDCWD, \"/etc/shadow\", O_RDONLY) = 3</etc/shadow>"
+      ],
+      "paths": [
+        "/etc/shadow"
+      ]
+    },
+    {
+      "rule_id": "ST-002",
+      "rule_name": "Configuration write under /etc",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.200000Z",
+      "end": "2023-11-14T23:03:20.200000Z",
+      "start_seconds": 1700003000.2,
+      "end_seconds": 1700003000.2,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4242  1700003000.200000 openat(AT_FDCWD, \"/etc/cron.d/updater\", O_WRONLY|O_CREAT, 0644) = 4</etc/cron.d/updater>"
+      ],
+      "paths": [
+        "/etc/cron.d/updater"
+      ]
+    },
+    {
+      "rule_id": "ST-004",
+      "rule_name": "Cron or at job written",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.200000Z",
+      "end": "2023-11-14T23:03:20.200000Z",
+      "start_seconds": 1700003000.2,
+      "end_seconds": 1700003000.2,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4242  1700003000.200000 openat(AT_FDCWD, \"/etc/cron.d/updater\", O_WRONLY|O_CREAT, 0644) = 4</etc/cron.d/updater>"
+      ],
+      "paths": [
+        "/etc/cron.d/updater"
+      ]
+    },
+    {
+      "rule_id": "ST-009",
+      "rule_name": "SUID or SGID bit set",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.300000Z",
+      "end": "2023-11-14T23:03:20.300000Z",
+      "start_seconds": 1700003000.3,
+      "end_seconds": 1700003000.3,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.300000 chmod(\"/tmp/.k\", 04755) = 0"
+      ],
+      "paths": [
+        "/tmp/.k"
+      ]
+    },
+    {
+      "rule_id": "ST-007",
+      "rule_name": "Outbound connection to an unusual port",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.500000Z",
+      "end": "2023-11-14T23:03:20.500000Z",
+      "start_seconds": 1700003000.5,
+      "end_seconds": 1700003000.5,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.500000 connect(5, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr(\"203.0.113.9\")}, 16) = 0"
+      ],
+      "paths": []
+    },
+    {
+      "rule_id": "ST-008",
+      "rule_name": "Outbound connection to a known C2 port",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.500000Z",
+      "end": "2023-11-14T23:03:20.500000Z",
+      "start_seconds": 1700003000.5,
+      "end_seconds": 1700003000.5,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4242  1700003000.500000 connect(5, {sa_family=AF_INET, sin_port=htons(4444), sin_addr=inet_addr(\"203.0.113.9\")}, 16) = 0"
+      ],
+      "paths": []
+    },
+    {
+      "rule_id": "ST-013",
+      "rule_name": "Log or shell history deletion",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.600000Z",
+      "end": "2023-11-14T23:03:20.600000Z",
+      "start_seconds": 1700003000.6,
+      "end_seconds": 1700003000.6,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4242  1700003000.600000 unlink(\"/var/log/syslog\") = 0"
+      ],
+      "paths": [
+        "/var/log/syslog"
+      ]
+    },
+    {
+      "rule_id": "ST-006",
+      "rule_name": "Shell spawned with a command",
+      "severity": "medium",
+      "pid": 4242,
+      "tid": 4242,
+      "start": "2023-11-14T23:03:20.700000Z",
+      "end": "2023-11-14T23:03:20.700000Z",
+      "start_seconds": 1700003000.7,
+      "end_seconds": 1700003000.7,
+      "duration_seconds": 0.0,
+      "score": 15,
+      "evidence": [
+        "4242  1700003000.700000 execve(\"/bin/sh\", [\"/bin/sh\", \"-c\", \"echo pwned\"], 0x7ffd3a1b2c30) = 0"
+      ],
+      "paths": [
+        "/bin/sh"
+      ]
+    },
+    {
+      "rule_id": "ST-012",
+      "rule_name": "Write to another process memory",
+      "severity": "high",
+      "pid": 4242,
+      "tid": 4243,
+      "start": "2023-11-14T23:03:20.800000Z",
+      "end": "2023-11-14T23:03:20.800000Z",
+      "start_seconds": 1700003000.8,
+      "end_seconds": 1700003000.8,
+      "duration_seconds": 0.0,
+      "score": 40,
+      "evidence": [
+        "4243  1700003000.800000 openat(AT_FDCWD, \"/proc/4242/mem\", O_RDWR) = 6</proc/4242/mem>"
+      ],
+      "paths": [
+        "/proc/4242/mem"
+      ]
+    }
+  ],
+  "chains": [
+    {
+      "pid": 4242,
+      "start": "2023-11-14T23:03:20.100000Z",
+      "end": "2023-11-14T23:03:20.800000Z",
+      "start_seconds": 1700003000.1,
+      "end_seconds": 1700003000.8,
+      "duration_seconds": 0.7,
+      "findings": 9,
+      "summary": "Sensitive credential read -> Configuration write under /etc -> Cron or at job written -> SUID or SGID bit set -> Outbound connection to an unusual port -> Outbound connection to a known C2 port -> Log or shell history deletion -> Shell spawned with a command -> Write to another process memory",
+      "steps": [
+        {
+          "rule_id": "ST-001",
+          "name": "Sensitive credential read"
+        },
+        {
+          "rule_id": "ST-002",
+          "name": "Configuration write under /etc"
+        },
+        {
+          "rule_id": "ST-004",
+          "name": "Cron or at job written"
+        },
+        {
+          "rule_id": "ST-009",
+          "name": "SUID or SGID bit set"
+        },
+        {
+          "rule_id": "ST-007",
+          "name": "Outbound connection to an unusual port"
+        },
+        {
+          "rule_id": "ST-008",
+          "name": "Outbound connection to a known C2 port"
+        },
+        {
+          "rule_id": "ST-013",
+          "name": "Log or shell history deletion"
+        },
+        {
+          "rule_id": "ST-006",
+          "name": "Shell spawned with a command"
+        },
+        {
+          "rule_id": "ST-012",
+          "name": "Write to another process memory"
+        }
+      ]
+    }
+  ],
+  "processes": [
+    {
+      "pid": 4242,
+      "tids": [
+        4242,
+        4243
+      ],
+      "score": 100,
+      "severity": "high",
+      "findings": 9,
+      "rules": [
+        "ST-001",
+        "ST-002",
+        "ST-004",
+        "ST-006",
+        "ST-007",
+        "ST-008",
+        "ST-009",
+        "ST-012",
+        "ST-013"
+      ]
+    }
+  ]
+}

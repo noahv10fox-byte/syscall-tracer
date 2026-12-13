@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.9.0
+syscall-tracer 1.0.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 24 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -212,7 +212,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 0.9.0
+# syscall-tracer 1.0.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 24  
@@ -559,6 +559,20 @@ not read file contents or kernel state. These areas are not covered, by design:
 | Container and namespace escapes | Other namespace escape routes (for example `setns` with `CLONE_NEWUSER`) remain invisible; only the ST-022 sequence pattern is detected. The trace has no namespace IDs. Paths are strings from the traced process. |
 | Live blocking | The tool reads a file or stdin. It does not hook the kernel. |
 | auditd on other architectures | Only x86_64 and aarch64 tables are bundled. |
+
+## Estabilidad y compatibilidad
+
+Since 1.0.0 the CLI and the JSON output are stable: existing behavior,
+exit codes and JSON keys, types and values will not break in a 1.x
+release. New JSON fields are added without breaking the contract.
+
+The JSON contract is frozen by `tests/test_json_contract.py`, which
+compares the JSON report of `tests/traces/multi.trace` against the
+golden file `tests/golden/json_contract.json` (keys, types and
+values). Exit codes are 0 without high or critical findings, 1 with
+them, and 2 for usage errors; every trace in `tests/traces/` is
+analyzed in tests to guarantee none crashes or returns an
+undocumented exit code.
 
 ## Development
 

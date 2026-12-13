@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.0.0] - 2026-12-13
+
+### Added
+
+- Version contract freeze: the CLI and the JSON output are now guaranteed not
+  to break in 1.0.0.
+- JSON contract test: `tests/test_json_contract.py` compares the JSON
+  report of `tests/traces/multi.trace` against the golden file
+  `tests/golden/json_contract.json` (keys, types and values).
+- `--version` test: it must print the real version.
+- Exit code tests: 0 without high or critical findings, 1 with them,
+  2 for usage errors.
+- Test that runs `analyze` on every trace in `tests/traces/` and fails on
+  a crash or an undocumented exit code.
+
+### Stability
+
+- The JSON output is stable since 1.0.0: existing keys, types and values
+  are frozen by the golden test. New fields are added without breaking
+  the contract.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
