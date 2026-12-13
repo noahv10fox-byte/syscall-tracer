@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 0.8.0
+syscall-tracer 0.9.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 24 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -212,7 +212,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 0.8.0
+# syscall-tracer 0.9.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 24  
@@ -350,7 +350,9 @@ Rules live in
 [`src/syscall_tracer/rules/syscall_rules.yaml`](src/syscall_tracer/rules/syscall_rules.yaml).
 See [`docs/rules.md`](docs/rules.md) for the field reference and a complete
 example. Pass `--rules path.yaml` to use another file. `--list-rules` prints the loaded
-set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
+set and `--only-rule` selects rules by id, by a comma-separated list, or by a glob
+pattern (for example `ST-001,ST-002` or `ST-0*`). An unknown id fails with exit code 2.
+`syscall-tracer rules --format markdown` prints the table below from the loaded rules.
 
 | ID | Severity | Detects | Typical false positives |
 | --- | --- | --- | --- |

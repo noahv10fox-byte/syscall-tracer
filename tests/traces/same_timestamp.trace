@@ -1,0 +1,2 @@
+2001  1700002000.000000 openat(AT_FDCWD, "/tmp/stage.sh", O_WRONLY|O_CREAT, 0755) = 4</tmp/stage.sh>
+2001  1700002000.000000 execve("/tmp/stage.sh", ["sh"], NULL) = 0

@@ -1,0 +1,2 @@
+type=SYSCALL msg=audit(1700005000.100:101): arch=c000003e syscall=99999 success=yes exit=0 pid=3001 comm="unknown" exe="/bin/unknown"
+type=SYSCALL msg=audit(1700005000.200:102): arch=c000003e syscall=314159 success=yes exit=0 pid=3002 comm="unknown2" exe="/bin/unknown2"

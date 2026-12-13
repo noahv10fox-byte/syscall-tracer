@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- `rules --format markdown`: prints the rules as a markdown table
+  (ID, Severity, Detects, Typical false positives), ready to paste in the
+  README.
+- `--only-rule` now also accepts a comma-separated list and glob
+  patterns (for example `ST-0*` or `ST-001,ST-002`). An unknown id
+  still fails with exit code 2.
+- Two new traces: `tests/traces/unknown_syscalls.trace` (auditd
+  syscalls missing from the x86_64/aarch64 tables; reported as
+  `syscall_<n>`) and `tests/traces/same_timestamp.trace` (all
+  events share one timestamp).
+
+### Changed
+
+- Version bumped to 0.9.0.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added

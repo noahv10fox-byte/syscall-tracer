@@ -1,6 +1,10 @@
 version: 1
 rules:
   - id: ST-001
+    detects: >-
+      Read of `/etc/shadow`, SSH/AWS/Docker/Kube credentials or `authorized_keys`
+    false_positives: >-
+      Backup tools and admin sessions that read `/etc/shadow`; apps that read their own token
     attack: TA0006
     name: Sensitive credential read
     description: >-
@@ -28,6 +32,10 @@ rules:
           has_any: [O_RDONLY]
 
   - id: ST-002
+    detects: >-
+      Write, create or truncate a file under `/etc`
+    false_positives: >-
+      Package managers, editors and config management that write `/etc`
     attack: TA0003
     name: Configuration write under /etc
     description: >-
@@ -45,6 +53,10 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-003
+    detects: >-
+      Rename, link or symlink a file into `/etc`
+    false_positives: >-
+      Package upgrades and config tools that replace files
     attack: TA0003
     name: Configuration replace under /etc
     description: >-
@@ -59,6 +71,10 @@ rules:
           glob: ["/etc/*"]
 
   - id: ST-004
+    detects: >-
+      Cron table, cron drop-in or at job opened for writing
+    false_positives: >-
+      Installers and admin scripts that add jobs
     attack: TA0003
     name: Cron or at job written
     description: >-
@@ -78,6 +94,10 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-005
+    detects: >-
+      `crontab` utility executed
+    false_positives: >-
+      Admin scripts and cron setup
     attack: TA0003
     name: crontab command executed
     description: >-
@@ -92,6 +112,10 @@ rules:
           glob: ["*/crontab"]
 
   - id: ST-006
+    detects: >-
+      Shell spawned with `-c`
+    false_positives: >-
+      Wrappers and build scripts that call `sh -c`
     attack: TA0002
     name: Shell spawned with a command
     description: >-
@@ -108,6 +132,10 @@ rules:
           contains: ["-c"]
 
   - id: ST-007
+    detects: >-
+      TCP connect to a port outside 22/53/80/123/443, not loopback
+    false_positives: >-
+      Services on custom ports; test labs
     attack: TA0011
     name: Outbound connection to an unusual port
     description: >-
@@ -124,6 +152,10 @@ rules:
           not_glob: ["127.*", "::1", "0.0.0.0", "localhost"]
 
   - id: ST-008
+    detects: >-
+      TCP connect to a known C2 port (1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337)
+    false_positives: >-
+      Services and tests that use these ports
     attack: TA0011
     name: Outbound connection to a known C2 port
     description: >-
@@ -138,6 +170,10 @@ rules:
           in: [1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337]
 
   - id: ST-009
+    detects: >-
+      SUID or SGID bit set
+    false_positives: >-
+      Package installs and admin `chmod u+s`
     attack: TA0004
     name: SUID or SGID bit set
     description: >-
@@ -152,6 +188,10 @@ rules:
           any_bits: ["0o4000", "0o2000"]
 
   - id: ST-010
+    detects: >-
+      File written under `/tmp`, `/dev/shm` or `/var/tmp`, then executed (30 s)
+    false_positives: >-
+      Build scripts and installers that stage in `/tmp`
     attack: TA0002
     name: Drop and execute from a world-writable directory
     description: >-
@@ -175,6 +215,10 @@ rules:
             from: staged
 
   - id: ST-011
+    detects: >-
+      `ptrace` attach, seize or write requests
+    false_positives: >-
+      Debuggers, profilers and container runtimes
     attack: TA0005
     name: ptrace process injection
     description: >-
@@ -194,6 +238,10 @@ rules:
             - PTRACE_SETREGS
 
   - id: ST-012
+    detects: >-
+      `/proc/<pid>/mem` opened for writing
+    false_positives: >-
+      Debuggers and process inspection tools
     attack: TA0005
     name: Write to another process memory
     description: >-
@@ -210,6 +258,10 @@ rules:
           has_any: [O_WRONLY, O_RDWR]
 
   - id: ST-013
+    detects: >-
+      Log file or shell history unlinked/truncated
+    false_positives: >-
+      Log rotation and cleanup scripts
     attack: TA0005
     name: Log or shell history deletion
     description: >-
@@ -230,6 +282,10 @@ rules:
             - "*/lastlog"
 
   - id: ST-014
+    detects: >-
+      `systemctl`/`update-rc.d`/`chkconfig`/`service` enable or start
+    false_positives: >-
+      Service install scripts
     attack: TA0003
     name: Service persistence command
     description: >-
@@ -246,6 +302,10 @@ rules:
           contains: ["enable", "start", "daemon-reload"]
 
   - id: ST-015
+    detects: >-
+      `/proc/self/exe` read, own binary opened, copy written (20 s)
+    false_positives: >-
+      Self-updating applications
     attack: TA0005
     name: Self-copy of the running binary
     description: >-
@@ -276,6 +336,10 @@ rules:
             has_all: [O_CREAT]
 
   - id: ST-017
+    detects: >-
+      systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd`
+    false_positives: >-
+      Package post-install scripts that write unit files
     attack: TA0003
     name: systemd unit file written
     description: >-
@@ -297,6 +361,10 @@ rules:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_TRUNC]
 
   - id: ST-018
+    detects: >-
+      `execve`/`execveat` with `LD_PRELOAD=` in the environment
+    false_positives: >-
+      Profilers, GPU shims and wrappers that use `LD_PRELOAD`
     attack: TA0005
     name: LD_PRELOAD in the environment
     description: >-
@@ -312,6 +380,10 @@ rules:
           contains: ["LD_PRELOAD="]
 
   - id: ST-016
+    detects: >-
+      `authorized_keys` opened for writing
+    false_positives: >-
+      Config management that adds deploy keys
     attack: TA0003
     name: SSH authorized_keys write
     description: >-
@@ -327,6 +399,10 @@ rules:
         flags:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_APPEND]
   - id: ST-019
+    detects: >-
+      `init_module`/`finit_module`
+    false_positives: >-
+      Kernel module loaders and initramfs tooling
     attack: TA0003
     name: Kernel module load or unload
     description: >-
@@ -338,6 +414,10 @@ rules:
       syscall: [init_module, finit_module]
 
   - id: ST-020
+    detects: >-
+      `ptrace` with `PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid
+    false_positives: >-
+      Debuggers and tools that rewrite another process
     attack: TA0005
     name: ptrace memory or register injection
     description: >-
@@ -354,6 +434,10 @@ rules:
           present: true
 
   - id: ST-021
+    detects: >-
+      `memfd_create` then `execveat` on `/proc/self/fd/<fd>` (30 s)
+    false_positives: >-
+      Apps that exec files from procfs fds
     attack: TA0002
     name: memfd executed
     description: >-
@@ -372,6 +456,10 @@ rules:
             glob: ["/proc/self/fd/*"]
 
   - id: ST-022
+    detects: >-
+      `unshare` with `CLONE_NEWUSER` then `mount` over `/proc` (30 s)
+    false_positives: >-
+      Container tools that mount procfs
     attack: TA0005
     name: Namespace escape via mount over /proc
     description: >-
@@ -390,6 +478,10 @@ rules:
           path:
             equals: /proc
   - id: ST-023
+    detects: >-
+      `open`/`openat`/`openat2` on a path under `/proc/sys/kernel` with write flags
+    false_positives: >-
+      Config tools that touch kernel sysctls
     attack: TA0003
     name: Proc sys kernel write
     description: >-
@@ -405,6 +497,10 @@ rules:
         flags:
           has_any: [O_WRONLY, O_RDWR, O_CREAT, O_APPEND]
   - id: ST-024
+    detects: >-
+      `setenv("LD_PRELOAD", ...)` then `execve` within 30 s
+    false_positives: >-
+      Profilers that set LD_PRELOAD without exec
     attack: TA0002
     name: LD_PRELOAD library load
     description: >-

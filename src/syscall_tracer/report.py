@@ -330,12 +330,29 @@ def render_rule_list(rules: list[Rule], fmt: str) -> str:
 _SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
 
 
-def render_rules_list(rules: list[Rule]) -> str:
-    """``rules`` command output: id, severity, ATT&CK tactic and description."""
+def render_rules_list(rules: list[Rule], fmt: str = "text") -> str:
+    """``rules`` command output: id, severity, ATT&CK tactic and description, or JSON/markdown."""
+    if fmt == "markdown":
+        return render_rules_markdown(rules)
+    if fmt == "json":
+        return render_rule_list(rules, "json")
     lines: list[str] = []
     for rule in sorted(rules, key=lambda item: item.id):
         attack = rule.attack if rule.attack is not None else "-"
         lines.append(f"{rule.id}  {rule.severity}  {attack}  {rule.description}")
+    return "\n".join(lines)
+
+
+def render_rules_markdown(rules: list[Rule]) -> str:
+    """Markdown table of the rules, ready to paste in the README."""
+    lines = [
+        "| ID | Severity | Detects | Typical false positives |",
+        "| --- | --- | --- | --- |",
+    ]
+    for rule in sorted(rules, key=lambda item: item.id):
+        detects = rule.detects if rule.detects else "-"
+        false_positives = rule.false_positives if rule.false_positives else "-"
+        lines.append(f"| {rule.id} | {rule.severity} | {detects} | {false_positives} |")
     return "\n".join(lines)
 
 

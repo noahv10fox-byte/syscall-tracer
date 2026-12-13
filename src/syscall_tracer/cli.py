@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import sys
 from collections.abc import Sequence
@@ -27,7 +28,7 @@ from syscall_tracer.report import (
     render_sarif,
     render_text,
 )
-from syscall_tracer.rules import Rule, RuleError, find_rule, load_rules
+from syscall_tracer.rules import Rule, RuleError, load_rules
 
 EXIT_CLEAN = 0
 EXIT_HIGH = 1
@@ -95,7 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="ID",
-        help="run only this rule (repeatable)",
+        help="run only these rules (repeatable; values are comma-separated, glob patterns allowed)",
     )
     analyze_parser.add_argument(
         "--max-events",
@@ -120,6 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=argparse.SUPPRESS,
         help="rule file to use instead of the bundled YAML",
+    )
+    rules_parser.add_argument(
+        "--format",
+        choices=("text", "json", "markdown"),
+        default=None,
+        help="output format (default: text)",
     )
     diff_parser = subparsers.add_parser(
         "diff",
@@ -174,7 +181,21 @@ def build_parser() -> argparse.ArgumentParser:
 def _select_rules(rules: list[Rule], only: list[str] | None) -> list[Rule]:
     if not only:
         return rules
-    return [find_rule(rules, rule_id) for rule_id in only]
+    selected: list[Rule] = []
+    seen: set[str] = set()
+    for value in only:
+        for token in value.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            matches = [rule for rule in rules if fnmatch.fnmatch(rule.id, token)]
+            if not matches:
+                raise RuleError(f"unknown rule id '{token}'")
+            for rule in matches:
+                if rule.id not in seen:
+                    seen.add(rule.id)
+                    selected.append(rule)
+    return selected
 
 
 def _print_rules(rules: list[Rule], fmt: str) -> int:
@@ -404,7 +425,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         except RuleError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return EXIT_ERROR
-        print(render_rules_list(rules))
+        fmt = getattr(args, "format", None) or "text"
+        print(render_rules_list(rules, fmt))
         return EXIT_CLEAN
     if getattr(args, "command", None) == "diff":
         return _diff_files(args.antiguo, args.nuevo)

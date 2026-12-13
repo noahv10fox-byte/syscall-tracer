@@ -40,6 +40,8 @@ unique.
 | `sequence` | one of | Two or more steps that must happen in order. |
 | `within` | no | Time window in seconds for a sequence. `0` means no limit. |
 | `cross_thread` | no | `true` lets the steps match across threads of one process. Default `false`. |
+| `detects` | no | Short phrase of what the rule detects; used by `rules --format markdown`. |
+| `false_positives` | no | Typical false positives; used by `rules --format markdown`. |
 
 Use `match` or `sequence`, not both.
 

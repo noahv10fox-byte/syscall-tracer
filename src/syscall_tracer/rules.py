@@ -48,6 +48,8 @@ class Rule:
     within: float = 0.0
     cross_thread: bool = False
     attack: str | None = None
+    detects: str = ""
+    false_positives: str = ""
 
     @property
     def is_sequence(self) -> bool:
@@ -238,6 +240,12 @@ def _parse_rule(raw: Any, position: int) -> Rule:
     attack = raw.get("attack")
     if attack is not None and (not isinstance(attack, str) or not attack.strip()):
         raise RuleError(f"rule {rule_id}: 'attack' must be a non-empty string")
+    detects = raw.get("detects", "")
+    if not isinstance(detects, str):
+        raise RuleError(f"rule {rule_id}: 'detects' must be a string")
+    false_positives = raw.get("false_positives", "")
+    if not isinstance(false_positives, str):
+        raise RuleError(f"rule {rule_id}: 'false_positives' must be a string")
     return Rule(
         id=rule_id,
         name=str(raw["name"]).strip(),
@@ -248,6 +256,8 @@ def _parse_rule(raw: Any, position: int) -> Rule:
         within=float(within),
         cross_thread=cross_thread,
         attack=attack.strip() if attack is not None else None,
+        detects=detects,
+        false_positives=false_positives,
     )
 
 
