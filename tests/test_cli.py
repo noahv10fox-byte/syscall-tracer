@@ -10,6 +10,7 @@ import pytest
 
 from syscall_tracer.cli import build_parser, main
 from syscall_tracer.report import format_time
+from syscall_tracer.rules import load_rules
 from tests.helpers import TRACES
 
 
@@ -213,14 +214,34 @@ def test_only_rule_without_match_exits_zero(capsys: pytest.CaptureFixture[str]) 
 def test_unknown_rule_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
     code, _, err = run(["analyze", str(TRACES / "clean.trace"), "--only-rule", "NOPE"], capsys)
     assert code == 2
-    assert "unknown rule id" in err
+    assert "unknown rule id 'NOPE'" in err
 
 
 def test_list_rules_text(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules"], capsys)
     assert code == 0
     assert "24 rules" in out
-    assert "ST-016" in out
+    for rule in load_rules():
+        assert rule.id in out
+
+
+def test_empty_trace_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(["analyze", str(TRACES / "empty.trace")], capsys)
+    assert code == 2
+    assert "no parsable syscall events" in err
+
+
+def test_clean_trace_has_no_findings(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "clean.trace"), "--format", "json"], capsys)
+    assert code == 0
+    payload = json.loads(out)
+    assert payload["summary"]["findings"] == 0
+
+
+def test_rule_fires_at_window_boundary(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["analyze", str(TRACES / "rule_ST-024_boundary.trace")], capsys)
+    assert code == 1
+    assert "ST-024" in out
 
 
 def test_list_rules_json(capsys: pytest.CaptureFixture[str]) -> None:

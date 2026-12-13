@@ -286,6 +286,25 @@ def render_rules_list(rules: list[Rule]) -> str:
     return "\n".join(lines)
 
 
+SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
+
+
+def _trace_line_lookup(trace: str) -> dict[str, int]:
+    """Map each stripped trace line to its 1-based line number."""
+    lookup: dict[str, int] = {}
+    if not trace or trace == "-":
+        return lookup
+    try:
+        text = Path(trace).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return lookup
+    for number, line in enumerate(text.splitlines(), start=1):
+        key = line.strip()
+        if key not in lookup:
+            lookup[key] = number
+    return lookup
+
+
 def render_sarif(analysis: Analysis, rules: list[Rule]) -> dict[str, Any]:
     """SARIF 2.1.0 document for the analysis."""
     rule_descriptors = [
@@ -299,17 +318,24 @@ def render_sarif(analysis: Analysis, rules: list[Rule]) -> dict[str, Any]:
         }
         for rule in rules
     ]
+    line_lookup = _trace_line_lookup(analysis.trace)
     results: list[dict[str, Any]] = []
     for finding in analysis.findings:
+        physical: dict[str, Any] = {"artifactLocation": {"uri": analysis.trace}}
+        if finding.evidence:
+            line = line_lookup.get(finding.evidence[0].raw)
+            if line is not None:
+                physical["region"] = {"startLine": line}
         results.append(
             {
                 "ruleId": finding.rule_id,
                 "level": _SARIF_LEVEL.get(finding.severity, "warning"),
                 "message": {"text": f"{finding.rule_id}: {finding.rule_name}"},
-                "locations": [{"physicalLocation": {"artifactLocation": {"uri": analysis.trace}}}],
+                "locations": [{"physicalLocation": physical}],
             }
         )
     return {
+        "$schema": SARIF_SCHEMA_URI,
         "version": "2.1.0",
         "runs": [
             {

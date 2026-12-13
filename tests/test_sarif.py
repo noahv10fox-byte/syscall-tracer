@@ -135,3 +135,39 @@ def test_sarif_rule_descriptors_carry_id_name_severity_and_help(
         assert descriptor["fullDescription"]["text"]
         assert descriptor["help"]["text"] == rule.description
         assert descriptor["defaultConfiguration"]["level"] == LEVELS[rule.severity]
+
+
+def test_sarif_document_declares_schema_and_version(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run(["analyze", str(TRACES / "multi.trace"), "--format", "sarif"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    assert payload["$schema"].endswith("sarif-2.1.0.json")
+    assert payload["version"] == "2.1.0"
+    assert payload["runs"]
+
+
+def test_sarif_results_match_findings_and_carry_start_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, out = run(["analyze", str(TRACES / "multi.trace"), "--format", "sarif"], capsys)
+    assert code == 1
+    payload = json.loads(out)
+    schema = json.loads(SARIF_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.validate(instance=payload, schema=schema)
+    run_obj = payload["runs"][0]
+    driver = run_obj["tool"]["driver"]
+    rules = load_rules()
+    severity_by_id = {rule.id: rule.severity for rule in rules}
+    rule_ids = {rule["id"] for rule in driver["rules"]}
+    analysis = analyze_file("multi.trace", rules)
+    assert len(run_obj["results"]) == len(analysis.findings)
+    for result in run_obj["results"]:
+        assert result["ruleId"] in rule_ids
+        assert result["level"] == LEVELS[severity_by_id[result["ruleId"]]]
+        assert result["locations"]
+        physical = result["locations"][0]["physicalLocation"]
+        assert physical["artifactLocation"]["uri"]
+        region = physical.get("region")
+        assert isinstance(region, dict)
+        assert isinstance(region["startLine"], int)
+        assert region["startLine"] >= 1

@@ -290,32 +290,32 @@ See [`docs/rules.md`](docs/rules.md) for the field reference and a complete
 example. Pass `--rules path.yaml` to use another file. `--list-rules` prints the loaded
 set and `--only-rule ID` runs one rule at a time (repeat the flag for several).
 
-| ID | Detects | Typical false positives |
-| --- | --- | --- |
-| ST-001 | Read of `/etc/shadow`, SSH/AWS/Docker/Kube credentials or `authorized_keys` | Backup tools and admin sessions that read `/etc/shadow`; apps that read their own token |
-| ST-002 | Write, create or truncate a file under `/etc` | Package managers, editors and config management that write `/etc` |
-| ST-003 | Rename, link or symlink a file into `/etc` | Package upgrades and config tools that replace files |
-| ST-004 | Cron table, cron drop-in or at job opened for writing | Installers and admin scripts that add jobs |
-| ST-005 | `crontab` utility executed | Admin scripts and cron setup |
-| ST-006 | Shell spawned with `-c` | Wrappers and build scripts that call `sh -c` |
-| ST-007 | TCP connect to a port outside 22/53/80/123/443, not loopback | Services on custom ports; test labs |
-| ST-008 | TCP connect to a known C2 port (1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337) | Services and tests that use these ports |
-| ST-009 | SUID or SGID bit set | Package installs and admin `chmod u+s` |
-| ST-010 | File written under `/tmp`, `/dev/shm` or `/var/tmp`, then executed (30 s) | Build scripts and installers that stage in `/tmp` |
-| ST-011 | `ptrace` attach, seize or write requests | Debuggers, profilers and container runtimes |
-| ST-012 | `/proc/<pid>/mem` opened for writing | Debuggers and process inspection tools |
-| ST-013 | Log file or shell history unlinked/truncated | Log rotation and cleanup scripts |
-| ST-014 | `systemctl`/`update-rc.d`/`chkconfig`/`service` enable or start | Service install scripts |
-| ST-015 | `/proc/self/exe` read, own binary opened, copy written (20 s) | Self-updating applications |
-| ST-016 | `authorized_keys` opened for writing | Config management that adds deploy keys |
-| ST-017 | systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd` | Package post-install scripts that write unit files |
-| ST-018 | `execve`/`execveat` with `LD_PRELOAD=` in the environment | Profilers, GPU shims and wrappers that use `LD_PRELOAD` |
-| ST-019 | `init_module`/`finit_module` | Kernel module loaders and initramfs tooling |
-| ST-020 | `ptrace` with `PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid | Debuggers and tools that rewrite another process |
-| ST-021 | `memfd_create` then `execveat` on `/proc/self/fd/<fd>` (30 s) | Apps that exec files from procfs fds |
-| ST-022 | `unshare` with `CLONE_NEWUSER` then `mount` over `/proc` (30 s) | Container tools that mount procfs |
-| ST-023 | `open`/`openat`/`openat2` on a path under `/proc/sys/kernel` with write flags | Config tools that touch kernel sysctls |
-| ST-024 | `setenv("LD_PRELOAD", ...)` then `execve` within 30 s | Profilers that set LD_PRELOAD without exec |
+| ID | Severity | Detects | Typical false positives |
+| --- | --- | --- | --- |
+| ST-001 | high | Read of `/etc/shadow`, SSH/AWS/Docker/Kube credentials or `authorized_keys` | Backup tools and admin sessions that read `/etc/shadow`; apps that read their own token |
+| ST-002 | high | Write, create or truncate a file under `/etc` | Package managers, editors and config management that write `/etc` |
+| ST-003 | high | Rename, link or symlink a file into `/etc` | Package upgrades and config tools that replace files |
+| ST-004 | high | Cron table, cron drop-in or at job opened for writing | Installers and admin scripts that add jobs |
+| ST-005 | medium | `crontab` utility executed | Admin scripts and cron setup |
+| ST-006 | medium | Shell spawned with `-c` | Wrappers and build scripts that call `sh -c` |
+| ST-007 | medium | TCP connect to a port outside 22/53/80/123/443, not loopback | Services on custom ports; test labs |
+| ST-008 | high | TCP connect to a known C2 port (1337, 4443, 4444, 6667, 9001, 9999, 12345, 31337) | Services and tests that use these ports |
+| ST-009 | medium | SUID or SGID bit set | Package installs and admin `chmod u+s` |
+| ST-010 | high | File written under `/tmp`, `/dev/shm` or `/var/tmp`, then executed (30 s) | Build scripts and installers that stage in `/tmp` |
+| ST-011 | high | `ptrace` attach, seize or write requests | Debuggers, profilers and container runtimes |
+| ST-012 | high | `/proc/<pid>/mem` opened for writing | Debuggers and process inspection tools |
+| ST-013 | high | Log file or shell history unlinked/truncated | Log rotation and cleanup scripts |
+| ST-014 | high | `systemctl`/`update-rc.d`/`chkconfig`/`service` enable or start | Service install scripts |
+| ST-015 | high | `/proc/self/exe` read, own binary opened, copy written (20 s) | Self-updating applications |
+| ST-016 | high | `authorized_keys` opened for writing | Config management that adds deploy keys |
+| ST-017 | high | systemd unit or drop-in opened for writing under `/etc/systemd`, `/lib/systemd` or `/usr/lib/systemd` | Package post-install scripts that write unit files |
+| ST-018 | high | `execve`/`execveat` with `LD_PRELOAD=` in the environment | Profilers, GPU shims and wrappers that use `LD_PRELOAD` |
+| ST-019 | high | `init_module`/`finit_module` | Kernel module loaders and initramfs tooling |
+| ST-020 | high | `ptrace` with `PTRACE_POKETEXT`/`PTRACE_SETREGS` against another pid | Debuggers and tools that rewrite another process |
+| ST-021 | high | `memfd_create` then `execveat` on `/proc/self/fd/<fd>` (30 s) | Apps that exec files from procfs fds |
+| ST-022 | high | `unshare` with `CLONE_NEWUSER` then `mount` over `/proc` (30 s) | Container tools that mount procfs |
+| ST-023 | high | `open`/`openat`/`openat2` on a path under `/proc/sys/kernel` with write flags | Config tools that touch kernel sysctls |
+| ST-024 | high | `setenv("LD_PRELOAD", ...)` then `execve` within 30 s | Profilers that set LD_PRELOAD without exec |
 
 ### Rule list
 
@@ -416,12 +416,14 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 
 ## SARIF
 
-`--format sarif` writes a SARIF 2.1.0 file for the analysis. The file
-declares one rule per each of the 24 rules; each rule descriptor carries
-its id, name, severity (mapped to a SARIF level: critical and high to
-`error`, medium to `warning`, low to `note`) and a `help` with the rule
-description. Each finding gives its `ruleId`, and each result
-`locations` entry points at the trace.
+`--format sarif` writes a SARIF 2.1.0 file for the analysis. The document
+starts with `$schema` (the SARIF 2.1.0 schema URI) and `version: 2.1.0`.
+It declares one rule per each of the 24 rules; each rule descriptor
+carries its id, name, severity (mapped to a SARIF level: critical and
+high to `error`, medium to `warning`, low to `note`) and a `help` with
+the rule description. Each finding gives one result with its `ruleId`,
+the mapped `level`, and a `locations` entry that points at the trace
+and carries the `startLine` of the first evidence line in the trace.
 
 ```console
 syscall-tracer analyze examples/intrusion.trace --format sarif > intrusion.sarif
@@ -435,10 +437,27 @@ code scanning with `github/codeql-action/upload-sarif@v4`.
 
 To upload the file yourself, save it and use **Code scanning** ->
 **New analysis** -> **Upload SARIF file**, or add a workflow step with
-`github/codeql-action/upload-sarif@v4` and `sarif_file: intrusion.sarif`.
+`github/codeql-action/upload-sarif@v4` and `sarif_file: intrusion.sarif`:
+
+```yaml
+- name: Upload SARIF
+  uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: intrusion.sarif
+```
+
+## Tested systems
+
+The bundled traces and the rule tests cover Linux x86_64 and aarch64
+strace output (syscall numbers decoded with the bundled tables),
+type=SYSCALL auditd records, stdin input, and real `strace -f` runs on
+the CI runners.
 
 ## Known limits
 
+- Syscalls that are not in the bundled x86_64 and aarch64 tables (for
+  example on other architectures) appear as `syscall_<n>` and are
+  ignored by the rules.
 - The engine reads a file or stdin; it does not join a live trace.
 - Memory grows with the number of findings and active partial matches, not with
   the number of lines. The default `--max-events 2000000` caps the work per run;
