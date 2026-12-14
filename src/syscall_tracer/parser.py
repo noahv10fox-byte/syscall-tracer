@@ -356,6 +356,9 @@ def _normalize(
         values["flags"] = [flag for flag in re.split(r"[|,]", args[0].strip()) if flag]
     if syscall == "setns" and args:
         values["path"] = _strip_quotes(args[0])
+    if syscall == "setns" and len(args) > 2:
+        flags = args[2].strip()
+        values["flags"] = [flag for flag in re.split(r"\|", flags) if flag]
     if syscall == "mmap" and len(args) > 2:
         prot = args[2].strip()
         values["prot"] = [flag for flag in re.split(r"\|", prot) if flag]

@@ -371,3 +371,19 @@ Example trace:
 ```console
 1107 1700000400.100000 mmap(NULL, 8192, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0
 ```
+
+### ST-031 - Process enters a user namespace with setns (TA0005, high)
+
+What it does: reports a `setns` call whose flags contain `CLONE_NEWUSER`,
+another route to escape the container view.
+
+ATT&CK: TA0005 (Defense Evasion).
+
+False positives known: a `setns` without that flag does not fire
+(ST-022 covers the `unshare(CLONE_NEWUSER)` route).
+
+Example trace:
+
+```console
+1106 1700000500.100000 setns(3, "/proc/self/ns/user", CLONE_NEWUSER) = 0
+```

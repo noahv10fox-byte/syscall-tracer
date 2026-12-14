@@ -9,7 +9,7 @@
     "truncated": false,
     "processes": 1,
     "threads": 2,
-    "rules_loaded": 30,
+    "rules_loaded": 31,
     "findings": 9,
     "critical": 0,
     "high": 6,

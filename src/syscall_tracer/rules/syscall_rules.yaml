@@ -636,3 +636,20 @@ rules:
           has_any: [PROT_EXEC]
         flags:
           has_any: [MAP_ANONYMOUS]
+  - id: ST-031
+    detects: >-
+      Process enters a user namespace with setns CLONE_NEWUSER
+    false_positives: >-
+      Admin tools that switch namespaces
+    attack: TA0005
+    name: Process enters a user namespace with setns
+    description: >-
+      Process calls setns with CLONE_NEWUSER, another route to
+      escape the container view.
+    severity: high
+    tags: [defense-evasion]
+    match:
+      syscall: [setns]
+      args:
+        flags:
+          has_any: [CLONE_NEWUSER]

@@ -60,7 +60,7 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
 def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
     assert code == 1
-    assert out.startswith("# syscall-tracer 1.5.0")
+    assert out.startswith("# syscall-tracer 1.6.0")
     assert "## Findings" in out
     assert "| Regla | Severidad | Proceso | Técnica ATT&CK |" in out
     assert "| ST-001 | HIGH | pid 4242 | TA0006 |" in out
@@ -221,7 +221,7 @@ def test_unknown_rule_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
 def test_list_rules_text(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules"], capsys)
     assert code == 0
-    assert "30 rules" in out
+    assert "31 rules" in out
     for rule in load_rules():
         assert rule.id in out
 
@@ -249,7 +249,7 @@ def test_list_rules_json(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["--list-rules", "--format", "json"], capsys)
     assert code == 0
     payload = json.loads(out)
-    assert len(payload["rules"]) == 30
+    assert len(payload["rules"]) == 31
     rule = payload["rules"][0]
     assert rule["steps"]
     assert rule["severity"] in {"low", "medium", "high"}

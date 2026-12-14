@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.6.0] - 2026-12-14
+
+### Added
+
+- New rule ST-031: a `setns` call with CLONE_NEWUSER, another route
+  to escape the container view.
+
+- Tests for ST-031: positive and negative `setns` lines, and several
+  hits merged into one finding.
+
+### Changed
+
+- Version bump to 1.6.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- The parser now records `flags` for `setns` lines with more than two
+  arguments.
+- `summary.rules_loaded` is now 31.
+
 ## [1.5.0] - 2026-12-14
 
 ### Added

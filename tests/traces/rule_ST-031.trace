@@ -1,0 +1,2 @@
+1106  1700000500.100000 setns(3, "/proc/self/ns/user", CLONE_NEWUSER) = 0
+1106  1700000501.100000 setns(3, "/proc/self/ns/user", CLONE_NEWUSER) = 0
