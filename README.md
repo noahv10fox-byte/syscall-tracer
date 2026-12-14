@@ -16,7 +16,7 @@ need a fast, repeatable first pass. It is not an EDR, it does not hook the kerne
 and it does not block anything. It reads a file and reports evidence.
 
 - Python 3.11+, standard library plus PyYAML.
-- 29 declarative YAML rules with argument conditions and time windows.
+- 30 declarative YAML rules with argument conditions and time windows.
 - Sliding-window engine, per-process score, per-thread grouping, cross-process links from clone/fork.
 - Exit code that fits a shell script or CI job.
 - One trace per rule in the test suite, plus clean and multi-behavior traces.
@@ -105,9 +105,9 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.4.0
+syscall-tracer 1.5.0
 Trace:   examples/intrusion.trace (strace)
-Events:  16 | processes 1 | threads 1 | rules 29 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
+Events:  16 | processes 1 | threads 1 | rules 30 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
 
 Findings
@@ -168,9 +168,9 @@ Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
 
 ```console
 $ syscall-tracer analyze tests/traces/process_links.trace
-syscall-tracer 1.4.0
+syscall-tracer 1.5.0
 Trace:   tests/traces/process_links.trace (strace)
-Events:  4 | processes 2 | threads 2 | rules 29 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
+Events:  4 | processes 2 | threads 2 | rules 30 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
 Findings: 1 (critical 0, high 1, medium 0, low 0)
 
 Findings
@@ -205,7 +205,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
     "truncated": false,
     "processes": 1,
     "threads": 1,
-    "rules_loaded": 29,
+    "rules_loaded": 30,
     "findings": 0,
     "critical": 0,
     "high": 0,
@@ -238,10 +238,10 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.4.0
+# syscall-tracer 1.5.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
-**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 29  
+**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 30  
 **Findings:** 11 (critical 0, high 8, medium 3, low 0) | **Max score:** 100/100
 
 ## Findings
@@ -411,6 +411,7 @@ pattern (for example `ST-001,ST-002` or `ST-0*`). An unknown id fails with exit 
 | ST-027 | medium | Read of `/proc/self/maps` or `/proc/<pid>/status` | Process introspection tools |
 | ST-028 | high | `memfd_create` followed by `fexecve` on that descriptor | Apps that exec files from memfds |
 | ST-029 | high | Payload executed from a temp directory | Legitimate tools that run from /tmp or /var/tmp |
+| ST-030 | high | Process maps memory with PROT_EXEC and MAP_ANONYMOUS | Apps that map shared file-backed libraries |
 
 ### Limits of the new rules
 
@@ -435,6 +436,11 @@ ST-029 fires only on `execve`/`execveat` whose path is under /tmp,
 /var/tmp or /dev/shm. An `execve` of any other path does not fire, even
 when a file is staged under /tmp first (ST-010 covers the stage and
 execute sequence).
+
+ST-030 fires only on `mmap` with both `PROT_EXEC` in the prot argument
+and `MAP_ANONYMOUS` in the flags argument. A `mmap` with `PROT_EXEC` but
+without `MAP_ANONYMOUS`, or with `MAP_ANONYMOUS` but without `PROT_EXEC`,
+does not fire.
 
 ### Rule list
 
@@ -471,6 +477,7 @@ ST-026  high  TA0005  Process unlinks its own binary while it is running, a comm
 ST-027  medium  TA0005  Process reads /proc/self/maps or a /proc/<pid>/status file, a common sandbox detection signal.
 ST-028  high  TA0002  Process creates a memfd and then executes it with fexecve, loading code from an anonymous file.
 ST-029  high  TA0002  Process executes a binary that lives in /tmp, /var/tmp or /dev/shm, the usual way malware drops a payload in a temporary directory and runs it.
+ST-030  high  TA0002  Process maps memory with PROT_EXEC and MAP_ANONYMOUS, a common way malware loads code into anonymous memory without a file on disk.
 ```
 
 ### Rule format
@@ -546,7 +553,7 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 
 `--format sarif` writes a SARIF 2.1.0 file for the analysis. The document
 starts with `$schema` (the SARIF 2.1.0 schema URI) and `version: 2.1.0`.
-It declares one rule per each of the 29 rules; each rule descriptor
+It declares one rule per each of the 30 rules; each rule descriptor
 carries its id, name, severity (mapped to a SARIF level: critical and
 high to `error`, medium to `warning`, low to `note`) and a `help` with
 the rule description. Each finding gives one result with its `ruleId`,
@@ -616,7 +623,7 @@ line-by-line streaming applies to strace input.
 
 ### What the rules do not cover
 
-The 29 rules work on syscall names, paths, ports and execve argv/env. They do
+The 30 rules work on syscall names, paths, ports and execve argv/env. They do
 not read file contents or kernel state. These areas are not covered, by design:
 
 | Area | Why it is not covered |
@@ -624,7 +631,7 @@ not read file contents or kernel state. These areas are not covered, by design:
 | Credential data exfiltration | Rules see the read path, not buffer contents or the later network payload. |
 | Encrypted C2 and DNS tunneling | The engine does not decode protocols or payloads; ports are the only network signal. |
 | Kernel modules and rootkits | A syscall trace starts at the syscall boundary. Hidden kernel state other than `init_module`/`finit_module` is invisible. |
-| Fileless code in memory (`memfd`, `mmap` with `PROT_EXEC`) | ST-010 needs a path on disk; anonymous memory has no path to match. |
+| Fileless code in memory (`memfd`, `mmap` with `PROT_EXEC`) | ST-010 needs a path on disk; anonymous memory has no path to match. ST-030 covers the `mmap` with `PROT_EXEC` and `MAP_ANONYMOUS` case. |
 | Cross-process campaigns | Chains and scores are per process. The engine records parent-child links from `clone`, `fork` and `vfork` without `CLONE_THREAD` (each process lists its `children` and each child lists its `parents`), but it does not build a full campaign graph. |
 | Container and namespace escapes | Other namespace escape routes (for example `setns` with `CLONE_NEWUSER`) remain invisible; only the ST-022 sequence pattern is detected. The trace has no namespace IDs. Paths are strings from the traced process. |
 | Live blocking | The tool reads a file or stdin. It does not hook the kernel. |

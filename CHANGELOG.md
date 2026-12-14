@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0] - 2026-12-14
+
+### Added
+
+- New rule ST-030: a `mmap` with `PROT_EXEC` and `MAP_ANONYMOUS`,
+  executable anonymous memory without a file on disk.
+
+- Tests for ST-030: positive and negative `mmap` lines, and several
+  hits merged into one finding.
+
+### Changed
+
+- Version bump to 1.5.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- The parser now records `prot` and `flags` for `mmap` lines.
+- `summary.rules_loaded` is now 30.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added

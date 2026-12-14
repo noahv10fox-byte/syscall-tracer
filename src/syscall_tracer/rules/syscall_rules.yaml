@@ -617,3 +617,22 @@ rules:
       args:
         path:
           glob: ["/tmp/*", "/var/tmp/*", "/dev/shm/*"]
+  - id: ST-030
+    detects: >-
+      Process maps memory with PROT_EXEC and MAP_ANONYMOUS
+    false_positives: >-
+      Apps that map shared file-backed libraries
+    attack: TA0002
+    name: Process maps executable anonymous memory
+    description: >-
+      Process maps memory with PROT_EXEC and MAP_ANONYMOUS, a common
+      way malware loads code into anonymous memory without a file on disk.
+    severity: high
+    tags: [execution, defense-evasion]
+    match:
+      syscall: [mmap]
+      args:
+        prot:
+          has_any: [PROT_EXEC]
+        flags:
+          has_any: [MAP_ANONYMOUS]

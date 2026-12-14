@@ -354,3 +354,20 @@ Example trace:
 ```console
 1109 1700000300.100000 execve("/tmp/.cache/payload", ["/tmp/.cache/payload"], 0x7ffd3a1b2c30) = 0
 ```
+
+### ST-030 - Process maps executable anonymous memory (TA0002, high)
+
+What it does: reports a `mmap` whose prot argument contains `PROT_EXEC`
+and whose flags argument contains `MAP_ANONYMOUS`, a common way malware
+loads code into anonymous memory without a file on disk.
+
+ATT&CK: TA0002 (Execution).
+
+False positives known: a `mmap` without `PROT_EXEC`, without `MAP_ANONYMOUS`,
+or with `PROT_EXEC` but a file-backed mapping does not fire.
+
+Example trace:
+
+```console
+1107 1700000400.100000 mmap(NULL, 8192, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0
+```
