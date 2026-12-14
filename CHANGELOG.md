@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0] - 2026-12-14
+
+### Added
+
+- New rule ST-029: `execve`/`execveat` of a binary that lives in /tmp,
+  /var/tmp or /dev/shm.
+
+### Changed
+
+- Version bump to 1.4.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- `summary.rules_loaded` is now 29.
+
 ## [1.3.0] - 2026-12-14
 
 ### Changed

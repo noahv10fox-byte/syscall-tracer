@@ -26,4 +26,4 @@ def test_same_timestamp_trace_events_share_one_timestamp() -> None:
 def test_same_timestamp_trace_fires_sequence_rule(rules: list[Rule]) -> None:
     analysis = analyze_file("same_timestamp.trace", rules)
     fired = {finding.rule_id for finding in analysis.findings}
-    assert fired == {"ST-010"}
+    assert fired == {"ST-010", "ST-029"}

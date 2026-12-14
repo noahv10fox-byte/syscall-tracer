@@ -16,7 +16,7 @@ need a fast, repeatable first pass. It is not an EDR, it does not hook the kerne
 and it does not block anything. It reads a file and reports evidence.
 
 - Python 3.11+, standard library plus PyYAML.
-- 28 declarative YAML rules with argument conditions and time windows.
+- 29 declarative YAML rules with argument conditions and time windows.
 - Sliding-window engine, per-process score, per-thread grouping, cross-process links from clone/fork.
 - Exit code that fits a shell script or CI job.
 - One trace per rule in the test suite, plus clean and multi-behavior traces.
@@ -105,9 +105,9 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.3.0
+syscall-tracer 1.4.0
 Trace:   examples/intrusion.trace (strace)
-Events:  16 | processes 1 | threads 1 | rules 28 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
+Events:  16 | processes 1 | threads 1 | rules 29 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
 
 Findings
@@ -168,9 +168,9 @@ Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
 
 ```console
 $ syscall-tracer analyze tests/traces/process_links.trace
-syscall-tracer 1.3.0
+syscall-tracer 1.4.0
 Trace:   tests/traces/process_links.trace (strace)
-Events:  4 | processes 2 | threads 2 | rules 28 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
+Events:  4 | processes 2 | threads 2 | rules 29 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
 Findings: 1 (critical 0, high 1, medium 0, low 0)
 
 Findings
@@ -205,7 +205,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
     "truncated": false,
     "processes": 1,
     "threads": 1,
-    "rules_loaded": 28,
+    "rules_loaded": 29,
     "findings": 0,
     "critical": 0,
     "high": 0,
@@ -238,10 +238,10 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.3.0
+# syscall-tracer 1.4.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
-**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 28  
+**Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 29  
 **Findings:** 11 (critical 0, high 8, medium 3, low 0) | **Max score:** 100/100
 
 ## Findings
@@ -410,6 +410,7 @@ pattern (for example `ST-001,ST-002` or `ST-0*`). An unknown id fails with exit 
 | ST-026 | high | unlink of the own binary in execution | Self-updating or cleanup scripts that delete their binary |
 | ST-027 | medium | Read of `/proc/self/maps` or `/proc/<pid>/status` | Process introspection tools |
 | ST-028 | high | `memfd_create` followed by `fexecve` on that descriptor | Apps that exec files from memfds |
+| ST-029 | high | Payload executed from a temp directory | Legitimate tools that run from /tmp or /var/tmp |
 
 ### Limits of the new rules
 
@@ -429,6 +430,11 @@ ST-028 fires only when a `memfd_create` is followed by `fexecve` on the
 same fd within the window. An `execve` or `execveat` on `/proc/self/fd/<fd>`
 without a preceding `memfd_create` does not fire (ST-021 covers the
 `execveat` case).
+
+ST-029 fires only on `execve`/`execveat` whose path is under /tmp,
+/var/tmp or /dev/shm. An `execve` of any other path does not fire, even
+when a file is staged under /tmp first (ST-010 covers the stage and
+execute sequence).
 
 ### Rule list
 
@@ -464,6 +470,7 @@ ST-025  high  TA0005  Process calls ptrace with PTRACE_TRACEME at the start of t
 ST-026  high  TA0005  Process unlinks its own binary while it is running, a common way to remove the dropper on the fly.
 ST-027  medium  TA0005  Process reads /proc/self/maps or a /proc/<pid>/status file, a common sandbox detection signal.
 ST-028  high  TA0002  Process creates a memfd and then executes it with fexecve, loading code from an anonymous file.
+ST-029  high  TA0002  Process executes a binary that lives in /tmp, /var/tmp or /dev/shm, the usual way malware drops a payload in a temporary directory and runs it.
 ```
 
 ### Rule format
@@ -539,7 +546,7 @@ x86_64 and aarch64 tables. An architecture outside those tables stays as
 
 `--format sarif` writes a SARIF 2.1.0 file for the analysis. The document
 starts with `$schema` (the SARIF 2.1.0 schema URI) and `version: 2.1.0`.
-It declares one rule per each of the 28 rules; each rule descriptor
+It declares one rule per each of the 29 rules; each rule descriptor
 carries its id, name, severity (mapped to a SARIF level: critical and
 high to `error`, medium to `warning`, low to `note`) and a `help` with
 the rule description. Each finding gives one result with its `ruleId`,
@@ -609,7 +616,7 @@ line-by-line streaming applies to strace input.
 
 ### What the rules do not cover
 
-The 28 rules work on syscall names, paths, ports and execve argv/env. They do
+The 29 rules work on syscall names, paths, ports and execve argv/env. They do
 not read file contents or kernel state. These areas are not covered, by design:
 
 | Area | Why it is not covered |

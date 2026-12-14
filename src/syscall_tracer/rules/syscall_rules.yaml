@@ -599,3 +599,21 @@ rules:
         args:
           fd:
             from: memfd
+  - id: ST-029
+    detects: >-
+      Payload executed from a temp directory
+    false_positives: >-
+      Legitimate tools that run from /tmp or /var/tmp
+    attack: TA0002
+    name: Payload executed from a temp directory
+    description: >-
+      Process executes a binary that lives in /tmp, /var/tmp or /dev/shm,
+      the usual way malware drops a payload in a temporary directory and
+      runs it.
+    severity: high
+    tags: [execution]
+    match:
+      syscall: [execve, execveat]
+      args:
+        path:
+          glob: ["/tmp/*", "/var/tmp/*", "/dev/shm/*"]

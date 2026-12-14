@@ -336,3 +336,21 @@ Example trace:
 4242 1700001500.000000 memfd_create("m", 0) = 5
 4242 1700001500.500000 fexecve(5, NULL, [], NULL) = 0
 ```
+
+### ST-029 - Payload executed from a temp directory (TA0002, high)
+
+What it does: reports an `execve` or `execveat` whose path is under
+`/tmp`, `/var/tmp` or `/dev/shm`, so a binary that lives in a temporary
+directory is executed.
+
+ATT&CK: TA0002 (Execution).
+
+False positives known: an `execve` or `execveat` of any other path does
+not fire, even when a file is staged under `/tmp` first (ST-010 covers
+the stage and execute sequence).
+
+Example trace:
+
+```console
+1109 1700000300.100000 execve("/tmp/.cache/payload", ["/tmp/.cache/payload"], 0x7ffd3a1b2c30) = 0
+```

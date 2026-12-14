@@ -1,0 +1,2 @@
+1109  1700000300.100000 execve("/tmp/.cache/payload", ["/tmp/.cache/payload"], 0x7ffd3a1b2c30) = 0
+1109  1700000301.100000 execve("/tmp/other", ["/tmp/other"], 0x7ffd3a1b2c30) = 0
