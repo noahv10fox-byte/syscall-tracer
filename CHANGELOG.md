@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0] - 2026-12-14
+
+### Changed
+
+- Version bump to 1.3.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- `schema_version` in JSON reports is now "1.2"; process entries gained
+  `children` and `parents`.
+
+### Added
+
+- Cross-process links: for `clone`, `fork` and `vfork` without `CLONE_THREAD`,
+  the child pid is recorded from the syscall return. Each process lists its
+  children, and each child process lists its parents.
+
 ## [1.2.0] - 2026-12-14
 
 ### Changed

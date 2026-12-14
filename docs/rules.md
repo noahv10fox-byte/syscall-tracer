@@ -156,6 +156,12 @@ A rule that matches several events in the same process is reported once:
 the merged finding keeps all matching evidence lines, from the first to the
 last event.
 
+## Process links
+
+For `clone`, `fork` and `vfork` without `CLONE_THREAD`, the child pid is
+recorded from the syscall return. Each process lists its `children`, and
+each child process lists its `parents`.
+
 ## Bundled rule ficha
 
 The bundled rules in

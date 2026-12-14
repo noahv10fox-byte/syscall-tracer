@@ -17,7 +17,7 @@ and it does not block anything. It reads a file and reports evidence.
 
 - Python 3.11+, standard library plus PyYAML.
 - 28 declarative YAML rules with argument conditions and time windows.
-- Sliding-window engine, per-process score, per-thread grouping.
+- Sliding-window engine, per-process score, per-thread grouping, cross-process links from clone/fork.
 - Exit code that fits a shell script or CI job.
 - One trace per rule in the test suite, plus clean and multi-behavior traces.
 
@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.2.0
+syscall-tracer 1.3.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 28 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -163,6 +163,30 @@ Process scores
   pid 7001    score 100/100 [high] findings 11 rules ST-001,ST-002,ST-006,ST-007,ST-008,ST-009,ST-013,ST-014,ST-016,ST-017,ST-018
 ```
 
+Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
+`CLONE_THREAD`; the Process scores section shows the parent and child:
+
+```console
+$ syscall-tracer analyze tests/traces/process_links.trace
+syscall-tracer 1.3.0
+Trace:   tests/traces/process_links.trace (strace)
+Events:  4 | processes 2 | threads 2 | rules 28 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
+Findings: 1 (critical 0, high 1, medium 0, low 0)
+
+Findings
+[HIGH    ] ST-001 Sensitive credential read | pid 2000 tid 2000 | 2023-11-14T22:15:00.100000Z
+         paths=/etc/shadow
+         2000  1700000100.100000 openat(AT_FDCWD, "/etc/shadow", O_RDONLY) = 3</etc/shadow>
+
+Chains
+  pid 2000    findings 1 | 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:00.100000Z
+    Sensitive credential read
+
+Process scores
+  pid 2000    score  30/100 [medium] findings 1 rules ST-001 | parents 1101
+  pid 1101    score   0/100 [none] findings 0 rules - | children 2000
+```
+
 `--format json` returns the same data as a document with `schema_version`,
 `summary`, `findings`, `chains` and `processes`. The schema version changes when
 the JSON shape changes, so a consumer can reject a document it does not know.
@@ -172,7 +196,7 @@ This is the real JSON output for the clean trace:
 $ syscall-tracer analyze examples/clean.trace --format json
 {
   "tool": "syscall-tracer",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "warnings": [],
   "trace": "examples/clean.trace",
   "format": "strace",
@@ -202,7 +226,9 @@ $ syscall-tracer analyze examples/clean.trace --format json
       "score": 0,
       "severity": "none",
       "findings": 0,
-      "rules": []
+      "rules": [],
+      "children": [],
+      "parents": []
     }
   ]
 }
@@ -212,7 +238,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.2.0
+# syscall-tracer 1.3.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 28  
@@ -324,7 +350,7 @@ traces). Unordered timestamps are allowed.
 ```console
 $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace --format json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "old": "tests/traces/compare_clean.trace",
   "new": "tests/traces/compare_rule.trace",
   "new_rules": [
@@ -337,7 +363,7 @@ $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_r
 ```
 
 How to read the JSON: `schema_version` is the schema version of the payload
-(the report and compare schemas are "1.1"), `old` and `new` are the trace paths
+(the report and compare schemas are "1.2"), `old` and `new` are the trace paths
 as given, `new_rules` are the rule ids that only the new trace has,
 `removed_rules` are the rule ids that only the old trace has, and
 `severity_changes` lists the rule ids present in both whose severity went up
@@ -486,6 +512,8 @@ threads of the same process.
    normalized arguments (`path`, `flags`, `mode`, `port`, `ip`, `argv`, ...).
    `openat` paths are resolved with `AT_FDCWD`, `-y` directory fds and the fd map.
    With `strace -f`, `clone(CLONE_THREAD)` links a new thread id to its process.
+   For `clone`, `fork` and `vfork` without `CLONE_THREAD`, the child pid is
+   recorded and each process lists its `children` and `parents`.
 2. Rules run in one pass over the event stream. Sequence rules keep partial
    matches per process and per thread and drop them when they leave `within`.
    The engine keeps only active partial matches and findings, not the events.
@@ -561,6 +589,9 @@ the CI runners.
   architectures appear as `syscall_<n>` and produce a warning.
 - Thread to process grouping needs `clone(CLONE_THREAD)` in the trace. Without
   that line, each thread id looks like a separate process.
+- Cross-process links come from `clone`, `fork` and `vfork` without
+  `CLONE_THREAD`: the child pid is recorded, so a process lists its
+  `children` and its processes list their `parents`.
 - Without `-y`, fd-relative paths stay relative and some path rules can miss.
 - `strace -tt` clock-only traces have no date, so the report shows clock time.
 - The real trace tests run strace on the CI runner. They check that the parser
@@ -587,7 +618,7 @@ not read file contents or kernel state. These areas are not covered, by design:
 | Encrypted C2 and DNS tunneling | The engine does not decode protocols or payloads; ports are the only network signal. |
 | Kernel modules and rootkits | A syscall trace starts at the syscall boundary. Hidden kernel state other than `init_module`/`finit_module` is invisible. |
 | Fileless code in memory (`memfd`, `mmap` with `PROT_EXEC`) | ST-010 needs a path on disk; anonymous memory has no path to match. |
-| Cross-process campaigns | Chains and scores are per process. The engine does not build a parent-child graph. |
+| Cross-process campaigns | Chains and scores are per process. The engine records parent-child links from `clone`, `fork` and `vfork` without `CLONE_THREAD` (each process lists its `children` and each child lists its `parents`), but it does not build a full campaign graph. |
 | Container and namespace escapes | Other namespace escape routes (for example `setns` with `CLONE_NEWUSER`) remain invisible; only the ST-022 sequence pattern is detected. The trace has no namespace IDs. Paths are strings from the traced process. |
 | Live blocking | The tool reads a file or stdin. It does not hook the kernel. |
 | auditd on other architectures | Only x86_64 and aarch64 tables are bundled. |

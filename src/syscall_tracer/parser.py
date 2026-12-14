@@ -466,6 +466,8 @@ def iter_strace(lines: Iterable[str], stats: ParseStats | None = None) -> Iterat
                     owners[child] = pid
                 else:
                     owners[child] = child
+                    if "child" not in values:
+                        values["child"] = child
         yield event
 
 

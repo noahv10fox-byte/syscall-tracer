@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 SEVERITIES: tuple[str, ...] = ("low", "medium", "high", "critical")
 
@@ -130,6 +130,8 @@ class ProcessScore:
     severity: str
     findings: int
     rules: list[str] = field(default_factory=list)
+    children: list[int] = field(default_factory=list)
+    parents: list[int] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -139,6 +141,8 @@ class ProcessScore:
             "severity": self.severity,
             "findings": self.findings,
             "rules": sorted(self.rules),
+            "children": sorted(set(self.children)),
+            "parents": sorted(set(self.parents)),
         }
 
 

@@ -15,7 +15,7 @@
     "has_changes"
   ],
   "properties": {
-    "schema_version": {"const": "1.1"},
+    "schema_version": {"const": "1.2"},
     "old": {"type": "string"},
     "new": {"type": "string"},
     "new_rules": {"type": "array", "items": {"type": "string"}},

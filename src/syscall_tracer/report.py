@@ -110,11 +110,16 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
     if analysis.processes:
         for process in analysis.processes:
             rules_text = ",".join(process.rules) if process.rules else "-"
+            link_text = ""
+            if process.children:
+                link_text += f" | children {','.join(str(child) for child in process.children)}"
+            if process.parents:
+                link_text += f" | parents {','.join(str(parent) for parent in process.parents)}"
             lines.append(
                 f"  pid {process.pid:<7} score {process.score:>3}/100"
                 f" [{process.severity}]"
                 f" findings {process.findings}"
-                f" rules {rules_text}"
+                f" rules {rules_text}{link_text}"
             )
     else:
         lines.append("  none")

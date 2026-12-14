@@ -41,7 +41,13 @@ def _capture(step_capture: tuple[str, str] | None, event: Event, captures: dict[
         captures[variable] = value
 
 
-def _process_score(pid: int, tids: set[int], findings: list[Finding]) -> ProcessScore:
+def _process_score(
+    pid: int,
+    tids: set[int],
+    findings: list[Finding],
+    children: set[int] | None = None,
+    parents: set[int] | None = None,
+) -> ProcessScore:
     distinct_rules = {finding.rule_id for finding in findings}
     weights = sum(SEVERITY_WEIGHT.get(finding.severity, 0) for finding in findings)
     bonus = 5 * max(0, len(distinct_rules) - 1)
@@ -58,6 +64,8 @@ def _process_score(pid: int, tids: set[int], findings: list[Finding]) -> Process
         severity=score_severity(score),
         findings=len(findings),
         rules=sorted(distinct_rules),
+        children=sorted(children or ()),
+        parents=sorted(parents or ()),
     )
 
 
@@ -77,6 +85,8 @@ def analyze(
     findings: list[Finding] = []
     seen: set[tuple[str, int, int, float, str]] = set()
     tids_by_pid: dict[int, set[int]] = {}
+    children_by_pid: dict[int, set[int]] = {}
+    parents_by_pid: dict[int, set[int]] = {}
     pids: set[int] = set()
     threads: set[tuple[int, int]] = set()
     arch_counts: dict[str, int] = {}
@@ -100,6 +110,12 @@ def analyze(
         if event.get("arch_supported") is False:
             arch = str(event.get("arch") or "unknown")
             arch_counts[arch] = arch_counts.get(arch, 0) + 1
+
+        if event.syscall in {"clone", "fork", "vfork"}:
+            child = event.args.get("child")
+            if isinstance(child, int) and child > 0:
+                children_by_pid.setdefault(event.pid, set()).add(child)
+                parents_by_pid.setdefault(child, set()).add(event.pid)
 
         for rule in rules:
             scope = None if rule.cross_thread else event.tid
@@ -177,7 +193,14 @@ def analyze(
     for finding in findings:
         findings_by_pid.setdefault(finding.pid, []).append(finding)
     processes = [
-        _process_score(pid, tids, findings_by_pid.get(pid, [])) for pid, tids in tids_by_pid.items()
+        _process_score(
+            pid,
+            tids,
+            findings_by_pid.get(pid, []),
+            children_by_pid.get(pid, set()),
+            parents_by_pid.get(pid, set()),
+        )
+        for pid, tids in tids_by_pid.items()
     ]
     processes.sort(key=lambda process: (-process.score, process.pid))
 
