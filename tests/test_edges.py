@@ -195,4 +195,4 @@ def test_module_entry_point_version() -> None:
         text=True,
         check=True,
     )
-    assert result.stdout.strip() == "syscall-tracer 1.1.0"
+    assert result.stdout.strip() == "syscall-tracer 1.2.0"

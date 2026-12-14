@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.1.0
+syscall-tracer 1.2.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 28 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -172,7 +172,7 @@ This is the real JSON output for the clean trace:
 $ syscall-tracer analyze examples/clean.trace --format json
 {
   "tool": "syscall-tracer",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "warnings": [],
   "trace": "examples/clean.trace",
   "format": "strace",
@@ -212,7 +212,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.1.0
+# syscall-tracer 1.2.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 28  
@@ -324,7 +324,7 @@ traces). Unordered timestamps are allowed.
 ```console
 $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace --format json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "old": "tests/traces/compare_clean.trace",
   "new": "tests/traces/compare_rule.trace",
   "new_rules": [
@@ -337,7 +337,7 @@ $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_r
 ```
 
 How to read the JSON: `schema_version` is the schema version of the payload
-(the same "1.0" as the report schema), `old` and `new` are the trace paths
+(the report and compare schemas are "1.1"), `old` and `new` are the trace paths
 as given, `new_rules` are the rule ids that only the new trace has,
 `removed_rules` are the rule ids that only the old trace has, and
 `severity_changes` lists the rule ids present in both whose severity went up
@@ -494,6 +494,8 @@ threads of the same process.
    rule, capped at
    100. A single isolated finding counts 75%, so one event alone does not make a
    process look like a full intrusion. Bands: 70+ high, 30+ medium, above 0 low.
+   A rule that matches several events in the same process is reported once:
+   the merged finding keeps all matching evidence lines.
 4. Findings of one process become a time-ordered chain. Text output has a
    `Chains` section and JSON has `chains` with the step list and a summary.
 
@@ -570,6 +572,9 @@ grouped by audit id, so an auditd trace is read into memory as a whole; the
 line-by-line streaming applies to strace input.
 - `compare` needs clean traces: a trace with a line that the parser cannot
   understand makes it exit 2 with an error message.
+- A rule that matches several events in the same process is reported once:
+  the merged finding keeps all matching evidence lines (start is the first
+  event time, end the last).
 
 ### What the rules do not cover
 

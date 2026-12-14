@@ -150,6 +150,12 @@ syscall-tracer analyze examples/clean.trace --rules my-rules.yaml --list-rules
 
 `--list-rules` validates the file and prints the loaded rules.
 
+## Finding deduplication
+
+A rule that matches several events in the same process is reported once:
+the merged finding keeps all matching evidence lines, from the first to the
+last event.
+
 ## Bundled rule ficha
 
 The bundled rules in

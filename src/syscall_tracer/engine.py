@@ -165,6 +165,8 @@ def analyze(
         minimum = severity_rank(minimum_name)
         findings = [finding for finding in findings if severity_rank(finding.severity) >= minimum]
 
+    findings = _merge_repeated_findings(findings)
+
     def finding_order(finding: Finding) -> tuple[int, float, int, str]:
         # The report lists findings by severity first, then by appearance.
         return (-severity_rank(finding.severity), finding.start, finding.pid, finding.rule_id)
@@ -232,6 +234,40 @@ def _build_chains(findings: list[Finding]) -> list[Chain]:
         )
     chains.sort(key=lambda chain: (chain.start, chain.pid))
     return chains
+
+
+def _merge_repeated_findings(findings: list[Finding]) -> list[Finding]:
+    """Merge the hits of the same rule for the same process into one finding.
+
+    A rule that matches several events in the same process is reported
+    once: the merged finding keeps all evidence events, from the first to
+    the last one.
+    """
+    merged: dict[tuple[str, int], Finding] = {}
+    order: list[tuple[str, int]] = []
+    for finding in findings:
+        key = (finding.rule_id, finding.pid)
+        base = merged.get(key)
+        if base is None:
+            merged[key] = finding
+            order.append(key)
+            continue
+        events = sorted(
+            [*base.evidence, *finding.evidence],
+            key=lambda event: (event.timestamp, event.index),
+        )
+        merged[key] = Finding(
+            rule_id=base.rule_id,
+            rule_name=base.rule_name,
+            severity=base.severity,
+            pid=base.pid,
+            tid=base.tid,
+            start=min(base.start, finding.start),
+            end=max(base.end, finding.end),
+            evidence=events,
+            score=base.score,
+        )
+    return [merged[key] for key in order]
 
 
 def _emit(

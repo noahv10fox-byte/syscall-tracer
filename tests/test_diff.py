@@ -19,7 +19,7 @@ def run(args: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str, 
 def write_payload(path: Path, rule_ids: list[str]) -> None:
     payload = {
         "tool": "syscall-tracer",
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "findings": [{"rule_id": rid, "pid": 1} for rid in rule_ids],
     }
     path.write_text(json.dumps(payload), encoding="utf-8")

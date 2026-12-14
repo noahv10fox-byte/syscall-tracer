@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.0] - 2026-12-14
+
+### Changed
+
+- Version bump to 1.2.0 in `pyproject.toml`, `src/syscall_tracer/__init__.py`,
+  the README and the snapshots.
+- Findings are deduplicated: a rule that matches several events in the same
+  process is reported once, and the merged finding keeps all matching
+  evidence lines (start is the first event time, end the last).
+- `schema_version` in JSON reports is now "1.1"; the compare payload uses
+  the same version.
+
+### Added
+
+- Tests for the deduplication and the boundary cases: empty trace, a rule
+  that matches several times, a process without children, a malformed line.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

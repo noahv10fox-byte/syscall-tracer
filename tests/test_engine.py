@@ -179,7 +179,7 @@ def test_findings_are_scored_per_process() -> None:
     assert len(analysis.processes[0].tids) == 2
 
 
-def test_two_findings_of_one_rule_stack() -> None:
+def test_two_hits_of_one_rule_are_merged() -> None:
     rules = custom_rules(
         """
         version: 1
@@ -198,11 +198,12 @@ def test_two_findings_of_one_rule_stack() -> None:
         event(1.0, 1, 1, "openat", path="/etc/shadow", flags=["O_RDONLY"]),
     ]
     analysis = analyze(events, "strace", "two", rules)
-    assert len(analysis.findings) == 2
-    assert analysis.processes[0].score == 80
+    assert len(analysis.findings) == 1
+    assert len(analysis.findings[0].evidence) == 2
+    assert analysis.processes[0].score == 30
 
 
-def test_isolated_finding_does_not_rank_the_process_high() -> None:
+def test_one_merged_finding_does_not_rank_the_process_high() -> None:
     rules = custom_rules(
         """
         version: 1
@@ -233,7 +234,10 @@ def test_isolated_finding_does_not_rank_the_process_high() -> None:
     assert single.findings == 1
     assert single.score == 30
     assert single.severity == "medium"
-    assert analysis.processes[0].pid == 2
+    process_two = next(process for process in analysis.processes if process.pid == 2)
+    assert process_two.findings == 1
+    assert process_two.score == 30
+    assert process_two.severity == "medium"
 
 
 def test_critical_rule_and_severity_filter() -> None:
