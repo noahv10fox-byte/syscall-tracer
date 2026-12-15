@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.8.0] - 2026-12-15
+
+### Added
+
+- `analyze --fail-on LEVEL`: choose the severity that sets exit code 1.
+  It accepts `none`, `1`-`4` or a Spanish or English severity name
+  (`baja`, `media`, `alta`, `crítica`, `low`, `medium`, `high`,
+  `critical`). The default is `high`, so the exit code without the flag
+  does not change. `--fail-on none` never fails on findings, but a
+  truncated trace still exits 2.
+- Tests for each level, Spanish and numeric aliases, an invalid value,
+  `--fail-on` with `--min-severity`, `--fail-on none` with a high trace
+  and with a truncated trace.
+
+### Changed
+
+- Version bump to 1.8.0 in `pyproject.toml`,
+  `src/syscall_tracer/__init__.py`, the README and the snapshots.
+- The JSON report shape and `schema_version` are unchanged.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

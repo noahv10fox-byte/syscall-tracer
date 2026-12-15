@@ -52,6 +52,8 @@ syscall-tracer analyze trace.log --min-severity high
 syscall-tracer analyze trace.log --min-severity 3
 syscall-tracer analyze trace.log --min-severity alta
 syscall-tracer analyze trace.log --only-rule ST-008
+syscall-tracer analyze trace.log --fail-on medium
+syscall-tracer analyze trace.log --fail-on none
 cat trace.log | syscall-tracer analyze -
 syscall-tracer --list-rules
 ```
@@ -65,12 +67,19 @@ Exit codes:
 
 | Code | Meaning |
 | ---- | ------- |
-| 0 | No findings, or no high or critical findings |
-| 1 | At least one high or critical finding |
+| 0 | No findings at or above the `--fail-on` level (default: `high`) |
+| 1 | At least one finding at or above the `--fail-on` level |
 | 2 | Trace or rule file cannot be read, has no parsable syscall events, or was truncated by `--max-events` |
 
-Only high and critical findings set exit code 1 on purpose. Medium and low
-findings still appear in the report and in the process score. `--min-severity`
+Only findings at or above the `--fail-on` level set exit code 1 on purpose.
+The default level is `high`, so high and critical findings fail the run.
+`--fail-on medium` also fails on medium findings, `--fail-on low` fails on any
+finding, and `--fail-on none` never fails on findings (only errors and
+truncated traces still exit 2). It accepts `none`, a number (`1`-`4`) or a
+severity name (`baja`, `media`, `alta`, `crítica`, `low`, `medium`, `high`,
+`critical`). `--fail-on` does not hide findings; use `--min-severity` to filter
+the report. Medium and low findings still appear in the report and in the
+process score. `--min-severity`
 hides findings below a level before the scores and chains are built. It accepts
 a number or a name:
 
@@ -83,6 +92,31 @@ a number or a name:
 
 A custom rule can use `critical`. The bundled rules top out at `high`, so
 level 4 hides every bundled finding.
+
+This is the real output of a medium-only trace with `--fail-on medium`; the
+command exits 1 because the finding reaches the chosen level:
+
+```console
+$ syscall-tracer analyze tests/traces/rule_ST-009.trace --fail-on medium
+syscall-tracer 1.8.0
+Trace:   tests/traces/rule_ST-009.trace (strace)
+Events:  1 | processes 1 | threads 1 | rules 31 | span 2023-11-14T22:28:20.100000Z -> 2023-11-14T22:28:20.100000Z
+Findings: 1 (critical 0, high 0, medium 1, low 0)
+
+Findings
+[MEDIUM  ] ST-009 SUID or SGID bit set | pid 1109 tid 1109 | 2023-11-14T22:28:20.100000Z
+         paths=/tmp/.kworker
+         1109  1700000900.100000 chmod("/tmp/.kworker", 04755) = 0
+
+Chains
+  pid 1109    findings 1 | 2023-11-14T22:28:20.100000Z -> 2023-11-14T22:28:20.100000Z
+    SUID or SGID bit set
+
+Process scores
+  pid 1109    score  11/100 [low] findings 1 rules ST-009
+Campaigns
+  root 1109: pids 1109
+```
 
 `--format markdown` gives a short report for a ticket: the summary, one findings
 table with the rule, severity, process and ATT&CK technique, and the chain of
@@ -105,7 +139,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.7.0
+syscall-tracer 1.8.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 31 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -170,7 +204,7 @@ Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
 
 ```console
 $ syscall-tracer analyze tests/traces/process_links.trace
-syscall-tracer 1.7.0
+syscall-tracer 1.8.0
 Trace:   tests/traces/process_links.trace (strace)
 Events:  4 | processes 2 | threads 2 | rules 31 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
 Findings: 1 (critical 0, high 1, medium 0, low 0)
@@ -250,7 +284,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.7.0
+# syscall-tracer 1.8.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 31  
@@ -363,6 +397,7 @@ traces). Unordered timestamps are allowed.
 
 `--format json` writes a payload that is validated against
 [`schema/compare.schema.json`](schema/compare.schema.json):
+
 
 ```console
 $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace --format json
@@ -638,8 +673,11 @@ the CI runners.
   compromised machine.
 - auditd support is best-effort: it needs `type=SYSCALL`, and it does not decode
   every syscall's arguments (only the ones the rules use). auditd records are
-grouped by audit id, so an auditd trace is read into memory as a whole; the
-line-by-line streaming applies to strace input.
+  grouped by audit id, so an auditd trace is read into memory as a whole; the
+  line-by-line streaming applies to strace input.
+- `--fail-on` works only on `analyze`. `baseline`, `diff` and `compare`
+  keep their own exit codes. A trace cut by `--max-events` exits 2 even
+  with `--fail-on none`, because the result is incomplete.
 - `compare` needs clean traces: a trace with a line that the parser cannot
   understand makes it exit 2 with an error message.
 - A rule that matches several events in the same process is reported once:
@@ -670,8 +708,8 @@ release. New JSON fields are added without breaking the contract.
 The JSON contract is frozen by `tests/test_json_contract.py`, which
 compares the JSON report of `tests/traces/multi.trace` against the
 golden file `tests/golden/json_contract.json` (keys, types and
-values). Exit codes are 0 without high or critical findings, 1 with
-them, and 2 for usage errors; every trace in `tests/traces/` is
+values). Exit codes are 0 without findings at or above the `--fail-on`
+level, 1 with them, and 2 for usage errors; every trace in `tests/traces/` is
 analyzed in tests to guarantee none crashes or returns an
 undocumented exit code.
 
@@ -681,7 +719,7 @@ undocumented exit code.
 ruff check .
 ruff format --check .
 mypy src
-pytest --cov=syscall_tracer --cov-fail-under=94
+pytest --cov=syscall_tracer --cov-fail-under=95
 ```
 
 The suite has one trace per rule in `tests/traces/`, a clean trace that must

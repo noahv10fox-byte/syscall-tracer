@@ -11,7 +11,7 @@ from pathlib import Path
 
 from syscall_tracer import __version__
 from syscall_tracer.engine import analyze as run_analysis
-from syscall_tracer.model import Analysis, normalize_severity
+from syscall_tracer.model import Analysis, normalize_severity, severity_rank
 from syscall_tracer.parser import ParseStats, TraceError, iter_lines_trace, iter_trace
 from syscall_tracer.report import (
     BaselineError,
@@ -42,6 +42,24 @@ def _severity_arg(value: str) -> str:
             "use 1-4 or one of: baja, media, alta, crítica, low, medium, high"
         )
     return severity
+
+
+def _fail_on_arg(value: str) -> str:
+    if value.strip().lower() == "none":
+        return "none"
+    severity = normalize_severity(value)
+    if severity is None:
+        raise argparse.ArgumentTypeError(
+            "use none, 1-4 or one of: baja, media, alta, crítica, low, medium, high"
+        )
+    return severity
+
+
+def _reaches_fail_on(analysis: Analysis, fail_on: str) -> bool:
+    if fail_on == "none":
+        return False
+    threshold = severity_rank(fail_on)
+    return any(severity_rank(finding.severity) >= threshold for finding in analysis.findings)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -111,6 +129,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="low",
         metavar="LEVEL",
         help=("hide findings below this level: 1-4 or baja, media, alta, crítica (default: low)"),
+    )
+    analyze_parser.add_argument(
+        "--fail-on",
+        type=_fail_on_arg,
+        default="high",
+        metavar="LEVEL",
+        help=(
+            "exit 1 when a finding reaches this level: none, 1-4 or baja, media, alta, crítica "
+            "(default: high)"
+        ),
     )
     rules_parser = subparsers.add_parser(
         "rules",
@@ -323,7 +351,7 @@ def _analyze_file(args: argparse.Namespace, fmt: str) -> int:
             file=sys.stderr,
         )
         return EXIT_ERROR
-    return EXIT_HIGH if analysis.has_high else EXIT_CLEAN
+    return EXIT_HIGH if _reaches_fail_on(analysis, args.fail_on) else EXIT_CLEAN
 
 
 def _write_baseline(args: argparse.Namespace) -> int:

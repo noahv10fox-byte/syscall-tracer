@@ -10,6 +10,7 @@ import pytest
 
 from syscall_tracer import __version__
 from syscall_tracer.cli import build_parser, main
+from syscall_tracer.parser import TraceError
 from syscall_tracer.report import format_time
 from syscall_tracer.rules import load_rules
 from tests.helpers import TRACES
@@ -60,7 +61,7 @@ def test_json_output(capsys: pytest.CaptureFixture[str]) -> None:
 def test_markdown_output(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = run(["analyze", str(TRACES / "multi.trace"), "--format", "markdown"], capsys)
     assert code == 1
-    assert out.startswith("# syscall-tracer 1.7.0")
+    assert out.startswith("# syscall-tracer 1.8.0")
     assert "## Findings" in out
     assert "| Regla | Severidad | Proceso | Técnica ATT&CK |" in out
     assert "| ST-001 | HIGH | pid 4242 | TA0006 |" in out
@@ -472,3 +473,67 @@ def test_exit_code_two_on_usage_error(capsys: pytest.CaptureFixture[str]) -> Non
     code, _, err = run(["analyze", "missing.trace"], capsys)
     assert code == 2
     assert "error" in err
+
+
+def test_only_rule_skips_empty_and_duplicate_tokens(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(
+        [
+            "analyze",
+            str(TRACES / "multi.trace"),
+            "--only-rule",
+            "ST-008,,ST-008",
+            "--format",
+            "json",
+        ],
+        capsys,
+    )
+    payload = json.loads(out)
+    assert code == 1
+    assert payload["summary"]["rules_loaded"] == 1
+    assert [finding["rule_id"] for finding in payload["findings"]] == ["ST-008"]
+
+
+def test_compare_missing_rules_file_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(
+        [
+            "compare",
+            str(TRACES / "compare_clean.trace"),
+            str(TRACES / "compare_rule.trace"),
+            "--rules",
+            "missing-rules.yaml",
+        ],
+        capsys,
+    )
+    assert code == 2
+    assert "cannot read rule file" in err
+
+
+def test_compare_bad_second_trace_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = run(
+        ["compare", str(TRACES / "compare_clean.trace"), "does-not-exist.trace"],
+        capsys,
+    )
+    assert code == 2
+    assert "cannot read trace" in err
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (TraceError("bad trace"), "bad trace"),
+        (OSError("disk gone"), "cannot read trace"),
+    ],
+)
+def test_engine_errors_exit_two(
+    error: Exception,
+    message: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom(*args: object, **kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr("syscall_tracer.cli.run_analysis", boom)
+    code, _, err = run(["analyze", str(TRACES / "clean.trace")], capsys)
+    assert code == 2
+    assert message in err
