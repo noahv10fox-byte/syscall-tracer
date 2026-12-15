@@ -5,10 +5,10 @@
   "description": "JSON report produced by syscall-tracer analyze --format json.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["tool", "schema_version", "warnings", "trace", "format", "summary", "findings", "chains", "processes"],
+  "required": ["tool", "schema_version", "warnings", "trace", "format", "summary", "findings", "chains", "campaigns", "processes"],
   "properties": {
     "tool": {"const": "syscall-tracer"},
-    "schema_version": {"const": "1.2"},
+    "schema_version": {"const": "1.3"},
     "warnings": {"type": "array", "items": {"type": "string"}},
     "trace": {"type": "string"},
     "format": {"enum": ["strace", "auditd"]},
@@ -120,6 +120,18 @@
               }
             }
           }
+        }
+      }
+    },
+    "campaigns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["root", "pids"],
+        "properties": {
+          "root": {"type": "integer"},
+          "pids": {"type": "array", "items": {"type": "integer"}}
         }
       }
     },

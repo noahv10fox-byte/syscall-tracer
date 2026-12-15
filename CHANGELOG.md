@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.7.0] - 2026-12-15
+
+### Added
+
+- Campaigns: pids are grouped into process trees. A campaign has a
+  root pid and all pids reachable from it through the clone/fork/
+  vfork parent-child links. The text, markdown and HTML reports and
+  the JSON payload include a `campaigns` array.
+
+### Changed
+
+- Version bump to 1.7.0 in `pyproject.toml`,
+  `src/syscall_tracer/__init__.py`, the README and the snapshots.
+- `schema_version` in JSON reports is now "1.3"; the report schema
+  requires and defines the `campaigns` array.
+
 ## [1.6.0] - 2026-12-14
 
 ### Added

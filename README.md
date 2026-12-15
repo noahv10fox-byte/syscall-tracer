@@ -105,7 +105,7 @@ with this exact command:
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace
-syscall-tracer 1.6.0
+syscall-tracer 1.7.0
 Trace:   examples/intrusion.trace (strace)
 Events:  16 | processes 1 | threads 1 | rules 31 | span 2023-11-14T22:15:00.100000Z -> 2023-11-14T22:15:05.200000Z
 Findings: 11 (critical 0, high 8, medium 3, low 0)
@@ -161,6 +161,8 @@ Chains
 
 Process scores
   pid 7001    score 100/100 [high] findings 11 rules ST-001,ST-002,ST-006,ST-007,ST-008,ST-009,ST-013,ST-014,ST-016,ST-017,ST-018
+Campaigns
+  root 7001: pids 7001
 ```
 
 Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
@@ -168,7 +170,7 @@ Another trace in [`tests/traces/`](tests/traces/) has a `clone` without
 
 ```console
 $ syscall-tracer analyze tests/traces/process_links.trace
-syscall-tracer 1.6.0
+syscall-tracer 1.7.0
 Trace:   tests/traces/process_links.trace (strace)
 Events:  4 | processes 2 | threads 2 | rules 31 | span 2023-11-14T22:15:00.000000Z -> 2023-11-14T22:15:00.100400Z
 Findings: 1 (critical 0, high 1, medium 0, low 0)
@@ -185,10 +187,12 @@ Chains
 Process scores
   pid 2000    score  30/100 [medium] findings 1 rules ST-001 | parents 1101
   pid 1101    score   0/100 [none] findings 0 rules - | children 2000
+Campaigns
+  root 1101: pids 1101,2000
 ```
 
 `--format json` returns the same data as a document with `schema_version`,
-`summary`, `findings`, `chains` and `processes`. The schema version changes when
+`summary`, `findings`, `chains`, `campaigns` and `processes`. The schema version changes when
 the JSON shape changes, so a consumer can reject a document it does not know.
 This is the real JSON output for the clean trace:
 
@@ -196,7 +200,7 @@ This is the real JSON output for the clean trace:
 $ syscall-tracer analyze examples/clean.trace --format json
 {
   "tool": "syscall-tracer",
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "warnings": [],
   "trace": "examples/clean.trace",
   "format": "strace",
@@ -217,6 +221,14 @@ $ syscall-tracer analyze examples/clean.trace --format json
   },
   "findings": [],
   "chains": [],
+  "campaigns": [
+    {
+      "root": 8000,
+      "pids": [
+        8000
+      ]
+    }
+  ],
   "processes": [
     {
       "pid": 8000,
@@ -238,7 +250,7 @@ $ syscall-tracer analyze examples/clean.trace --format json
 
 ```console
 $ syscall-tracer analyze examples/intrusion.trace --format markdown
-# syscall-tracer 1.6.0
+# syscall-tracer 1.7.0
 
 **Trace:** `examples/intrusion.trace` (strace)  
 **Events:** 16 | **Processes:** 1 | **Threads:** 1 | **Rules:** 31  
@@ -265,6 +277,11 @@ $ syscall-tracer analyze examples/intrusion.trace --format markdown
 ### pid 7001 — 11 findings
 
 Shell spawned with a command -> Sensitive credential read -> Configuration write under /etc -> systemd unit file written -> SUID or SGID bit set -> SSH authorized_keys write -> Service persistence command -> Log or shell history deletion -> LD_PRELOAD in the environment -> Outbound connection to an unusual port -> Outbound connection to a known C2 port
+
+## Campaigns
+| Raíz | PIDs |
+| --- | --- |
+| 7001 | 7001 |
 ```
 
 ## HTML output
@@ -350,7 +367,7 @@ traces). Unordered timestamps are allowed.
 ```console
 $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_rule.trace --format json
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "old": "tests/traces/compare_clean.trace",
   "new": "tests/traces/compare_rule.trace",
   "new_rules": [
@@ -363,7 +380,7 @@ $ syscall-tracer compare tests/traces/compare_clean.trace tests/traces/compare_r
 ```
 
 How to read the JSON: `schema_version` is the schema version of the payload
-(the report and compare schemas are "1.2"), `old` and `new` are the trace paths
+(the report and compare schemas are "1.3"), `old` and `new` are the trace paths
 as given, `new_rules` are the rule ids that only the new trace has,
 `removed_rules` are the rule ids that only the old trace has, and
 `severity_changes` lists the rule ids present in both whose severity went up
@@ -611,7 +628,9 @@ the CI runners.
   that line, each thread id looks like a separate process.
 - Cross-process links come from `clone`, `fork` and `vfork` without
   `CLONE_THREAD`: the child pid is recorded, so a process lists its
-  `children` and its processes list their `parents`.
+  `children` and its processes list their `parents`. The engine
+  groups pids into campaigns from these links: each root pid plus
+  the pids reachable from it, shown in the report and JSON.
 - Without `-y`, fd-relative paths stay relative and some path rules can miss.
 - `strace -tt` clock-only traces have no date, so the report shows clock time.
 - The real trace tests run strace on the CI runner. They check that the parser
@@ -638,7 +657,6 @@ not read file contents or kernel state. These areas are not covered, by design:
 | Encrypted C2 and DNS tunneling | The engine does not decode protocols or payloads; ports are the only network signal. |
 | Kernel modules and rootkits | A syscall trace starts at the syscall boundary. Hidden kernel state other than `init_module`/`finit_module` is invisible. |
 | Fileless code in memory (`memfd`, `mmap` with `PROT_EXEC`) | ST-010 needs a path on disk; anonymous memory has no path to match. ST-030 covers the `mmap` with `PROT_EXEC` and `MAP_ANONYMOUS` case. |
-| Cross-process campaigns | Chains and scores are per process. The engine records parent-child links from `clone`, `fork` and `vfork` without `CLONE_THREAD` (each process lists its `children` and each child lists its `parents`), but it does not build a full campaign graph. |
 | Container and namespace escapes | Other namespace escape routes (for example `setns` with `CLONE_NEWUSER`) remain invisible; only the ST-022 sequence pattern is detected. ST-031 covers the `setns` with `CLONE_NEWUSER` case. The trace has no namespace IDs. Paths are strings from the traced process. |
 | Live blocking | The tool reads a file or stdin. It does not hook the kernel. |
 | auditd on other architectures | Only x86_64 and aarch64 tables are bundled. |

@@ -74,7 +74,7 @@ def test_compare_json(capsys: pytest.CaptureFixture[str]) -> None:
     )
     assert code == 1
     payload = json.loads(out)
-    assert payload["schema_version"] == "1.2"
+    assert payload["schema_version"] == "1.3"
     assert payload["old"] == str(TRACES / "compare_clean.trace")
     assert payload["new"] == str(TRACES / "compare_rule.trace")
     assert payload["new_rules"] == ["ST-001"]

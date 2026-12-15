@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from syscall_tracer.model import (
     SEVERITY_WEIGHT,
     Analysis,
+    Campaign,
     Chain,
     Event,
     Finding,
@@ -204,6 +205,14 @@ def analyze(
     ]
     processes.sort(key=lambda process: (-process.score, process.pid))
 
+    all_pids: set[int] = set(pids)
+    for pid, kids in children_by_pid.items():
+        all_pids.add(pid)
+        all_pids.update(kids)
+    for pid in parents_by_pid:
+        all_pids.add(pid)
+    campaigns = _build_campaigns(children_by_pid, parents_by_pid, all_pids)
+
     warnings = [
         f"{count} syscall(s) on unsupported architecture '{arch}' were not decoded "
         "and keep the syscall_<n> name"
@@ -228,7 +237,40 @@ def analyze(
         warnings=warnings,
         truncated=truncated,
         chains=chains,
+        campaigns=campaigns,
     )
+
+
+def _build_campaigns(
+    children_by_pid: dict[int, set[int]],
+    parents_by_pid: dict[int, set[int]],
+    all_pids: set[int],
+) -> list[Campaign]:
+    """Group pids into process trees from the root pid of each tree.
+
+    A pid is a root when no clone/fork/vfork linked it to a parent.
+    Members are the root and every pid reachable through the link maps.
+    """
+    children: dict[int, list[int]] = {}
+    for pid, kids in children_by_pid.items():
+        children[pid] = sorted(kids)
+
+    campaigns: list[Campaign] = []
+    assigned: set[int] = set()
+    for root in sorted(pid for pid in all_pids if pid not in parents_by_pid):
+        members: set[int] = set()
+        stack = [root]
+        while stack:
+            pid = stack.pop()
+            if pid in members:
+                continue
+            members.add(pid)
+            stack.extend(children.get(pid, ()))
+        assigned.update(members)
+        campaigns.append(Campaign(root=root, pids=sorted(members)))
+    for pid in sorted(all_pids - assigned):
+        campaigns.append(Campaign(root=pid, pids=[pid]))
+    return campaigns
 
 
 def _build_chains(findings: list[Finding]) -> list[Chain]:

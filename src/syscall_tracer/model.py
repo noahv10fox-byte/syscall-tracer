@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 
 SEVERITIES: tuple[str, ...] = ("low", "medium", "high", "critical")
 
@@ -173,6 +173,17 @@ class Chain:
 
 
 @dataclass
+class Campaign:
+    """One process tree: a root pid and all pids reachable from it."""
+
+    root: int
+    pids: list[int]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"root": self.root, "pids": list(self.pids)}
+
+
+@dataclass
 class Analysis:
     """Complete result of analyzing one trace file."""
 
@@ -189,6 +200,7 @@ class Analysis:
     warnings: list[str] = field(default_factory=list)
     truncated: bool = False
     chains: list[Chain] = field(default_factory=list)
+    campaigns: list[Campaign] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
         counts = {severity: 0 for severity in SEVERITIES}
@@ -233,5 +245,6 @@ class Analysis:
             },
             "findings": [finding.to_dict() for finding in self.findings],
             "chains": [chain.to_dict() for chain in self.chains],
+            "campaigns": [campaign.to_dict() for campaign in self.campaigns],
             "processes": [process.to_dict() for process in self.processes],
         }

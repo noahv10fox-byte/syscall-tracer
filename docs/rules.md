@@ -162,6 +162,13 @@ For `clone`, `fork` and `vfork` without `CLONE_THREAD`, the child pid is
 recorded from the syscall return. Each process lists its `children`, and
 each child process lists its `parents`.
 
+## Campaigns
+
+Pids are grouped into campaigns. A campaign has a root pid (a pid with
+no parent link) and all pids reachable from it through the child
+links. Each pid belongs to a campaign: a pid without links is a
+campaign of its own.
+
 ## Bundled rule ficha
 
 The bundled rules in

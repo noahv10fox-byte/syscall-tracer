@@ -123,6 +123,13 @@ def render_text(analysis: Analysis, rules: list[Rule]) -> str:
             )
     else:
         lines.append("  none")
+    lines.append("Campaigns")
+    if analysis.campaigns:
+        for campaign in analysis.campaigns:
+            pids = ",".join(str(pid) for pid in campaign.pids)
+            lines.append(f"  root {campaign.root}: pids {pids}")
+    else:
+        lines.append("  none")
     return "\n".join(lines)
 
 
@@ -174,6 +181,15 @@ def render_markdown(analysis: Analysis, rules: list[Rule]) -> str:
             )
     else:
         lines.extend(["", "No chains."])
+    lines.extend(["", "## Campaigns"])
+    if analysis.campaigns:
+        lines.append("| Raíz | PIDs |")
+        lines.append("| --- | --- |")
+        for campaign in analysis.campaigns:
+            pids = ",".join(str(pid) for pid in campaign.pids)
+            lines.append(f"| {campaign.root} | {pids} |")
+    else:
+        lines.append("No campaigns.")
     return "\n".join(lines)
 
 
@@ -241,6 +257,13 @@ def render_html(analysis: Analysis, rules: list[Rule]) -> str:
         parts.append(f"<h3>{_esc(finding.rule_id)} - {_esc(finding.rule_name)}</h3>")
         for event in finding.evidence:
             parts.append(f"<p>{_esc(event.raw)}</p>")
+    parts.append("<h2>Campaigns</h2>")
+    if analysis.campaigns:
+        for campaign in analysis.campaigns:
+            pids = ",".join(str(pid) for pid in campaign.pids)
+            parts.append(f"<p>Root pid {campaign.root}: pids {pids}</p>")
+    else:
+        parts.append("<p>No campaigns.</p>")
     parts.append("</body></html>")
     return "\n".join(parts)
 
